@@ -1,0 +1,298 @@
+// CoachingOS - PostgreSQL schema (Prisma).
+// Phase 1: identity, sessions, audit.
+// Phase 2: subjects, teacher/student profiles, courses, batches, batch-teacher & batch-course links, enrolments.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  TEACHER
+  STUDENT
+}
+
+/// D-10: only Admin changes status. INACTIVE and ARCHIVED cannot log in.
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+enum SessionRevokeReason {
+  LOGOUT
+  REPLACED_BY_NEW_LOGIN
+  PASSWORD_RESET_BY_ADMIN
+  PASSWORD_CHANGED
+  STATUS_CHANGED
+  REUSE_DETECTED
+  ADMIN_RECOVERY
+  REVOKED_BY_USER
+}
+
+enum ActorType {
+  USER
+  SYSTEM_CLI
+  ANONYMOUS
+}
+
+/// D-18: short subject list managed by Admin.
+enum SubjectStatus {
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+/// Phase 2 prompt: create, edit, activate, complete, archive.
+enum CourseStatus {
+  ACTIVE
+  INACTIVE
+  COMPLETED
+  ARCHIVED
+}
+
+/// Phase 2 prompt: create, edit, activate, complete, archive.
+enum BatchStatus {
+  ACTIVE
+  INACTIVE
+  COMPLETED
+  ARCHIVED
+}
+
+/// D-33: Ranker Batch is a normal batch with type RANKER.
+enum BatchType {
+  NORMAL
+  RANKER
+}
+
+/// D-11: enrolment statuses.
+enum EnrolmentStatus {
+  ACTIVE
+  COMPLETED
+  DROPPED
+}
+
+model User {
+  id                 String     @id @default(uuid()) @db.Uuid
+  role               Role
+  status             UserStatus @default(ACTIVE)
+  /// Login ID as typed by Admin (Student ID / Teacher ID / admin username). D-01, D-47.
+  loginId            String     @db.VarChar(32)
+  /// Lower-cased loginId; unique across ALL roles; never reused (D-47, D-49).
+  loginIdNormalized  String     @unique @db.VarChar(32)
+  name               String     @db.VarChar(120)
+  /// Optional profile fields. NOT used for login (D-01).
+  email              String?    @db.VarChar(254)
+  phone              String?    @db.VarChar(20)
+  passwordHash       String
+  mustChangePassword Boolean    @default(true)
+  passwordChangedAt  DateTime?  @db.Timestamptz(3)
+  lastLoginAt        DateTime?  @db.Timestamptz(3)
+  archivedAt         DateTime?  @db.Timestamptz(3)
+  createdById        String?    @db.Uuid
+  createdAt          DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime   @updatedAt @db.Timestamptz(3)
+
+  createdBy      User?           @relation("UserCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdUsers   User[]          @relation("UserCreatedBy")
+  sessions       Session[]
+  studentProfile StudentProfile?
+  teacherProfile TeacherProfile?
+  batchTeachers  BatchTeacher[]
+  enrolments     Enrolment[]
+
+  @@index([role, status])
+}
+
+/// One row per login. Lives at most SESSION_TTL_DAYS from login (D-44, absolute).
+model Session {
+  id            String               @id @default(uuid()) @db.Uuid
+  userId        String               @db.Uuid
+  createdAt     DateTime             @default(now()) @db.Timestamptz(3)
+  expiresAt     DateTime             @db.Timestamptz(3)
+  lastUsedAt    DateTime             @default(now()) @db.Timestamptz(3)
+  revokedAt     DateTime?            @db.Timestamptz(3)
+  revokedReason SessionRevokeReason?
+  userAgent     String?              @db.VarChar(400)
+  ip            String?              @db.VarChar(64)
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokens RefreshToken[]
+
+  @@index([userId, revokedAt])
+}
+
+/// Rotating refresh tokens. Only SHA-256 hashes are stored.
+/// Presenting a token that was already rotated (outside a short grace window) = reuse => session revoked.
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  sessionId String    @db.Uuid
+  tokenHash String    @unique @db.Char(64)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  rotatedAt DateTime? @db.Timestamptz(3)
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+}
+
+/// Append-only (enforced by a database trigger, see migration).
+/// No foreign keys: rows must survive user deletion; actorLoginId keeps a snapshot (D-50).
+model AuditLog {
+  id           String    @id @default(uuid()) @db.Uuid
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  actorType    ActorType
+  actorId      String?   @db.Uuid
+  actorLoginId String?   @db.VarChar(32)
+  action       String    @db.VarChar(64)
+  entityType   String?   @db.VarChar(64)
+  entityId     String?   @db.VarChar(64)
+  before       Json?
+  after        Json?
+  reason       String?   @db.VarChar(500)
+  ip           String?   @db.VarChar(64)
+  userAgent    String?   @db.VarChar(400)
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+  @@index([actorId])
+  @@index([action])
+}
+
+/// D-18: Subjects are a short list managed by Admin.
+model Subject {
+  id             String        @id @default(uuid()) @db.Uuid
+  name           String        @db.VarChar(80)
+  nameNormalized String        @unique @db.VarChar(80)
+  status         SubjectStatus @default(ACTIVE)
+  createdAt      DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @db.Timestamptz(3)
+
+  teachers TeacherProfile[]
+  courses  Course[]
+
+  @@index([status])
+}
+
+/// D-08: Each teacher has ONE subject on their profile (set by Admin).
+model TeacherProfile {
+  userId        String   @id @db.Uuid
+  subjectId     String   @db.Uuid
+  qualification String?  @db.VarChar(160)
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+
+  @@index([subjectId])
+}
+
+/// PRD Mod B & §7.2: Student profile. Courses come from batches (D-07), not stored on student.
+model StudentProfile {
+  userId        String    @id @db.Uuid
+  guardianName  String?   @db.VarChar(120)
+  guardianPhone String?   @db.VarChar(20)
+  dateOfJoining DateTime? @db.Date
+  notes         String?   @db.VarChar(500)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// D-18 & D-19: Phase 2 courses have title, subject, description, status. Only Admin creates/edits/archives.
+model Course {
+  id          String       @id @default(uuid()) @db.Uuid
+  title       String       @db.VarChar(160)
+  subjectId   String       @db.Uuid
+  description String?      @db.VarChar(1000)
+  status      CourseStatus @default(ACTIVE)
+  createdById String?      @db.Uuid
+  createdAt   DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime     @updatedAt @db.Timestamptz(3)
+
+  subject      Subject       @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  batchCourses BatchCourse[]
+
+  @@index([subjectId, status])
+  @@index([status])
+}
+
+/// D-11, D-19, D-33: Batches have no capacity/seat limit. Type is NORMAL or RANKER. Only Admin creates/edits/archives.
+model Batch {
+  id               String      @id @default(uuid()) @db.Uuid
+  name             String      @db.VarChar(120)
+  code             String      @db.VarChar(32)
+  codeNormalized   String      @unique @db.VarChar(32)
+  description      String?     @db.VarChar(1000)
+  academicYear     String?     @db.VarChar(32)
+  startDate        DateTime?   @db.Date
+  endDate          DateTime?   @db.Date
+  type             BatchType   @default(NORMAL)
+  status           BatchStatus @default(ACTIVE)
+  createdById      String?     @db.Uuid
+  createdAt        DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime    @updatedAt @db.Timestamptz(3)
+
+  batchCourses  BatchCourse[]
+  batchTeachers BatchTeacher[]
+  enrolments    Enrolment[]
+
+  @@index([status, type])
+}
+
+/// Many-to-many link between Batch and Course (D-07).
+model BatchCourse {
+  batchId   String   @db.Uuid
+  courseId  String   @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  batch  Batch  @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@id([batchId, courseId])
+  @@index([courseId])
+}
+
+/// D-08: Many-to-many link between Batch and Teacher (User with role TEACHER).
+model BatchTeacher {
+  batchId       String   @db.Uuid
+  teacherUserId String   @db.Uuid
+  assignedById  String?  @db.Uuid
+  assignedAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  batch   Batch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  teacher User  @relation(fields: [teacherUserId], references: [id], onDelete: Cascade)
+
+  @@id([batchId, teacherUserId])
+  @@index([teacherUserId])
+}
+
+/// D-09 & D-11: Enrolment history. A student can hold many active enrolments across different batches,
+/// but only one ACTIVE enrolment in the SAME batch (enforced by partial unique index in migration + transaction lock).
+model Enrolment {
+  id            String          @id @default(uuid()) @db.Uuid
+  studentUserId String          @db.Uuid
+  batchId       String          @db.Uuid
+  status        EnrolmentStatus @default(ACTIVE)
+  startDate     DateTime        @default(now()) @db.Date
+  endDate       DateTime?       @db.Date
+  reason        String?         @db.VarChar(500)
+  endedReason   String?         @db.VarChar(500)
+  assignedById  String?         @db.Uuid
+  endedById     String?         @db.Uuid
+  createdAt     DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime        @updatedAt @db.Timestamptz(3)
+
+  student User  @relation(fields: [studentUserId], references: [id], onDelete: Cascade)
+  batch   Batch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+
+  @@index([studentUserId, status])
+  @@index([batchId, status])
+}

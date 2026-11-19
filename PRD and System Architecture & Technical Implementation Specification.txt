@@ -1,0 +1,2518 @@
+# COACHINGOS
+## Production-Ready Product Requirements Document (PRD), System Architecture & Technical Implementation Specification
+
+**Document Version:** 1.0  
+**Status:** Approved for Development  
+**Product Type:** Single-Institute Coaching Management & Learning Management System  
+**Target Users:** Institute Administrators, Teachers and Students  
+**Initial Deployment:** Web Application  
+**Primary Timezone:** Asia/Kolkata (IST)
+
+---
+
+# 1. Executive Summary
+
+CoachingOS is an integrated coaching institute management and learning platform designed to digitize academic operations, institute administration and student learning.
+
+The platform provides three independent role-based portals:
+
+1. Admin Portal — Complete institute management and administrative control.
+2. Teacher Portal — Academic content management, attendance, assessments and live teaching.
+3. Student Portal — Learning resources, class schedules, tests, fees, recorded lectures and personalized study planning.
+
+The platform combines three major systems:
+
+- Institute ERP: Student enrollment, teacher management, fees, attendance and administration.
+- Learning Management System (LMS): Courses, lectures, notes, live classes, quizzes and assessments.
+- Student Intelligence System: Daily study check-ins, personalized to-do lists, weak-topic tracking and academic progress.
+
+## 1.1 Product Vision
+
+Build a centralized digital ecosystem where a coaching institute can manage its entire academic and administrative workflow without depending on disconnected tools.
+
+## 1.2 Primary Objectives
+
+- Eliminate manual student and teacher record management.
+- Centralize course and batch management.
+- Automate fee reminders.
+- Make academic schedules accessible to students.
+- Provide recorded and live learning facilities.
+- Digitize attendance and assessment management.
+- Improve student consistency through personalized study plans.
+- Provide administrators with complete operational visibility.
+
+## 1.3 Product Success Metrics
+
+Initial targets to validate during the pilot:
+
+| Metric | Target |
+|---|---:|
+| Concurrent live viewers | 100 per class |
+| Supported lecture duration | 30–60 minutes |
+| Authentication success | 99%+ |
+| Attendance record accuracy | 99%+ |
+| Scheduled notification processing | 99%+ |
+| Recorded lecture availability | Within 15 minutes after successful recording processing |
+| Critical API availability | 99.5% monthly target |
+| Unauthorized data access | Zero tolerated incidents |
+
+These are engineering targets, not claims of existing performance. They must be validated through testing and production monitoring.
+
+---
+
+# 2. Scope and Product Boundaries
+
+## 2.1 Included in Version 1
+
+- Admin-created student accounts.
+- Admin and teacher account management.
+- Role-based authentication and authorization.
+- Student enrollment and batch assignment.
+- Course management.
+- Class scheduling.
+- Live lectures using LiveKit.
+- Lecture recording and playback.
+- Notes and document uploads.
+- Attendance management.
+- CSV attendance export.
+- Test and quiz management.
+- Test scheduling and student attempts.
+- Manual fee management.
+- Automatic fee reminders.
+- Student dashboard.
+- Teacher dashboard.
+- Admin dashboard.
+- Ranker Batch authorization.
+- Google Forms feedback integration.
+- Daily student check-in.
+- Personalized daily study planner.
+- Academic performance tracking.
+- Notifications and announcements.
+
+## 2.2 Excluded from Initial Release
+
+- Multiple institute tenancy.
+- Automated payment gateway collection.
+- Native Android/iOS applications.
+- Automated biometric attendance.
+- AI-powered video proctoring.
+- Automated Google Forms response synchronization.
+- Public student registration.
+- Complex payroll and teacher salary management.
+- Custom-built video streaming infrastructure.
+
+These may be considered for future releases.
+
+---
+
+# 3. User Roles and Responsibilities
+
+## 3.1 Admin
+
+Admin is the highest authority.
+
+Admin can:
+
+- Create, edit, activate and deactivate student accounts.
+- Create and manage teacher accounts.
+- Assign teachers to courses and batches.
+- Create and manage batches.
+- Create and manage courses.
+- Assign students to batches.
+- Manage student enrollment.
+- Manage fees and payment records.
+- Configure fee reminders.
+- Access all attendance records.
+- Manage all courses, notes, tests and quizzes.
+- Schedule and manage classes.
+- Control Ranker Batch access.
+- Configure feedback form links.
+- View student academic performance.
+- View teacher activity.
+- Access administrative reports.
+- Correct academic and administrative records with audit history.
+
+## 3.2 Teacher
+
+Teachers have restricted access to their assigned academic responsibilities.
+
+Teachers can:
+
+- View assigned batches.
+- View assigned students.
+- Manage assigned courses where authorized.
+- Upload recorded lectures.
+- Upload PDFs, PPTs and notes.
+- Schedule classes.
+- Start and end live lectures.
+- Mark student attendance.
+- Export attendance CSV for assigned batches.
+- Create and schedule tests.
+- Create quizzes.
+- Evaluate subjective submissions.
+- Publish results.
+- Review student academic performance.
+- View permitted student feedback.
+
+Teachers cannot:
+
+- Create or delete admin accounts.
+- Manage institute-wide fee records.
+- Change student enrollment dates.
+- Assign themselves to arbitrary batches.
+- Access other teachers' private data.
+- Grant Ranker Batch permissions.
+- Change global system settings.
+
+## 3.3 Student
+
+Students have access only to their own academic and account information.
+
+Students can:
+
+- View their profile.
+- View assigned courses and batches.
+- View class schedules.
+- Join authorized live classes.
+- Watch recorded lectures.
+- Download notes.
+- View scheduled tests and quizzes.
+- Attempt published assessments.
+- View published results.
+- View personal attendance.
+- View fee details and payment history.
+- View fee due dates and reminders.
+- Complete daily study check-ins.
+- Access personalized study tasks.
+- Track academic progress.
+- Access authorized Ranker Batch resources.
+- Open teacher feedback Google Forms.
+
+Students cannot:
+
+- Create other accounts.
+- Upload official course content.
+- Mark attendance.
+- Edit fee records.
+- Modify test schedules.
+- Access another student's private information.
+- Access unauthorized batches.
+
+---
+
+# 4. Functional Requirements
+
+# MODULE A — Authentication and User Management
+
+## A1. Authentication
+
+All three portals must use a centralized authentication system.
+
+Supported roles:
+
+- ADMIN
+- TEACHER
+- STUDENT
+
+### Admin account
+
+The initial admin account must be provisioned through a secure deployment or controlled bootstrap process.
+
+Never expose public admin registration.
+
+### Teacher account creation
+
+Admin creates a teacher account with:
+
+- Full name.
+- Email.
+- Mobile number.
+- Employee ID.
+- Assigned subjects.
+- Assigned batches.
+- Account status.
+
+### Student account creation
+
+Admin creates student accounts with:
+
+- Student name.
+- Student ID.
+- Email.
+- Mobile number.
+- Parent/guardian contact.
+- Date of joining.
+- Course.
+- Batch.
+- Initial fee structure.
+- Enrollment status.
+
+The system sends an account activation invitation or temporary password setup link.
+
+Passwords must never be stored or sent in plaintext.
+
+### Authentication requirements
+
+- Secure login.
+- Logout.
+- Password reset.
+- Access-token authentication.
+- Rotating refresh tokens.
+- Session revocation.
+- Account activation.
+- Account suspension.
+- Login attempt throttling.
+- Role-based redirection.
+
+### Acceptance criteria
+
+- A student cannot access teacher APIs.
+- A teacher cannot access admin APIs.
+- Suspended accounts cannot log in.
+- Password reset tokens expire.
+- Expired sessions require authentication again.
+
+---
+
+# MODULE B — Student Management
+
+Admin can create and manage all student records.
+
+Student profile must include:
+
+- Student ID.
+- Personal information.
+- Contact information.
+- Enrollment date.
+- Course.
+- Batch.
+- Assigned teachers through batch/course relationships.
+- Fee structure.
+- Attendance history.
+- Assessment history.
+- Study progress.
+- Account status.
+
+### Student status
+
+- ACTIVE
+- INACTIVE
+- SUSPENDED
+- COMPLETED
+- DROPPED
+
+### Student operations
+
+- Create student.
+- Update student.
+- View student.
+- Assign batch.
+- Change batch with history.
+- Activate account.
+- Deactivate account.
+- View fee history.
+- View attendance.
+- Export student records.
+
+Student deletion should normally be a soft-delete or archival operation. Historical payment and academic records must be retained according to the institute's retention policy.
+
+---
+
+# MODULE C — Batch and Course Management
+
+## C1. Batch Management
+
+Admin can:
+
+- Create batch.
+- Edit batch.
+- Assign teachers.
+- Assign students.
+- Set batch timing.
+- Set batch capacity.
+- Activate/deactivate batch.
+- Mark batch as Ranker Batch.
+
+Batch attributes:
+
+- Batch ID.
+- Batch name.
+- Description.
+- Academic year.
+- Start date.
+- End date.
+- Assigned courses.
+- Assigned teachers.
+- Student list.
+- Status.
+
+## C2. Course Management
+
+Admin and authorized teachers can create or manage courses within their assigned scope.
+
+Course attributes:
+
+- Course ID.
+- Course title.
+- Description.
+- Subject.
+- Duration.
+- Thumbnail.
+- Assigned batches.
+- Assigned teachers.
+- Course status.
+- Modules and chapters.
+
+Course structure:
+
+Course → Modules → Chapters → Lectures → Notes.
+
+Students can only access courses assigned to their enrollment or batch.
+
+---
+
+# MODULE D — Class Scheduling and Academic Calendar
+
+Teachers can schedule academic classes.
+
+Required fields:
+
+- Class title.
+- Course.
+- Batch.
+- Teacher.
+- Date.
+- Start time.
+- End time.
+- Class type.
+- Description.
+- Meeting mode.
+- Class status.
+
+Class types:
+
+- LIVE
+- OFFLINE
+- RECORDED
+- REVISION
+
+Class statuses:
+
+- SCHEDULED
+- LIVE
+- COMPLETED
+- CANCELLED
+- RESCHEDULED
+
+### Student experience
+
+Student dashboard displays:
+
+- Today's classes.
+- Upcoming classes.
+- Completed classes.
+- Class time.
+- Teacher name.
+- Subject.
+- Join button for authorized live classes.
+- Recording link when available.
+
+### Scheduling rules
+
+- End time must be later than start time.
+- Teacher scheduling conflicts must be detected.
+- Batch scheduling conflicts must be detected.
+- Only authorized teachers can schedule classes for their assigned batches.
+- Admin can override scheduling conflicts with an audit record.
+- Rescheduling and cancellation must trigger notifications.
+
+All stored timestamps must be handled consistently in UTC and displayed in Asia/Kolkata.
+
+---
+
+# MODULE E — Live Classroom Infrastructure
+
+This is a critical platform component.
+
+## E1. Technology
+
+Use LiveKit Cloud initially or a properly managed LiveKit deployment.
+
+Use:
+
+- LiveKit Rooms.
+- WebRTC.
+- SFU architecture.
+- Server-generated access tokens.
+- LiveKit recording/egress.
+- Object storage for recordings.
+
+Do not expose LiveKit API secrets to the browser.
+
+## E2. Teacher Live Classroom
+
+Teacher workflow:
+
+1. Teacher opens scheduled class.
+2. System verifies teacher permissions.
+3. Teacher selects Start Live Lecture.
+4. Backend creates or retrieves the authorized LiveKit room.
+5. Backend generates a short-lived teacher token.
+6. Teacher joins the room.
+7. Students can join using viewer permissions.
+8. Teacher shares screen or presentation when needed.
+9. Teacher ends the lecture.
+10. Recording is finalized and processed.
+11. Recording is attached to the class.
+12. Students can access the recording after publication.
+
+Teacher controls:
+
+- Camera on/off.
+- Microphone on/off.
+- Screen sharing.
+- Connection status.
+- Participant count.
+- Start lecture.
+- End lecture.
+
+## E3. Student Live Classroom
+
+Students can:
+
+- Join scheduled classes.
+- Watch teacher video.
+- View screen sharing.
+- View shared presentations.
+- See connection status.
+- Leave class.
+
+Initial release should operate primarily in viewer mode.
+
+Students should not be allowed to publish microphone or camera streams unless a future feature explicitly enables interaction.
+
+## E4. LiveKit Authorization
+
+Backend generates LiveKit tokens.
+
+Teacher permissions:
+
+- Join assigned room.
+- Publish audio/video.
+- Publish screen share.
+- Subscribe to other participants.
+- Manage the room only where authorized.
+
+Student permissions:
+
+- Join authorized room.
+- Subscribe to teacher media.
+- No publishing permission.
+- No room administration.
+
+Token authorization must check:
+
+- Authenticated user.
+- Role.
+- Scheduled class.
+- Batch membership.
+- Class status.
+- Allowed joining time.
+- Account status.
+
+## E5. Recording Pipeline
+
+Use LiveKit Egress to record lectures.
+
+Recording workflow:
+
+SCHEDULED → LIVE → RECORDING → PROCESSING → AVAILABLE.
+
+Failure states:
+
+- RECORDING_FAILED.
+- PROCESSING_FAILED.
+- CANCELLED.
+
+Store recording metadata:
+
+- Class ID.
+- Room ID.
+- Recording ID.
+- Storage object key.
+- Duration.
+- File size.
+- Processing status.
+- Creation time.
+- Publication status.
+
+Recordings should be uploaded to private object storage.
+
+Playback must use authorized short-lived signed URLs or an authenticated media delivery layer.
+
+Recording publication must be controlled by the admin or authorized teacher.
+
+## E6. Capacity Planning
+
+Initial class capacity:
+
+- Minimum expected class size: 50 students.
+- Maximum target class size: 100 students.
+- Lecture duration: 30–60 minutes.
+- Primary interaction: Viewers.
+- One teacher publishing media per classroom.
+
+Engineering requirements:
+
+- Use SFU media distribution.
+- Use adaptive bitrate.
+- Use simulcast where supported.
+- Use TURN fallback where necessary.
+- Monitor packet loss, latency and reconnects.
+- Conduct load testing with 100 concurrent viewers.
+- Test recording while 100 viewers are connected.
+- Validate mobile and low-bandwidth playback.
+
+Do not assume that choosing LiveKit automatically guarantees 100-viewer performance. Validate room limits, participant configuration, bandwidth, egress limits and pricing with the selected deployment.
+
+---
+
+# MODULE F — Lecture and Notes Management
+
+Teachers can upload:
+
+### Recorded lectures
+
+- Video file.
+- Lecture title.
+- Description.
+- Course.
+- Module.
+- Chapter.
+- Batch.
+- Duration.
+- Publication status.
+
+### Study material
+
+Supported initial file types:
+
+- PDF.
+- PPT/PPTX.
+- DOC/DOCX.
+- JPG/PNG.
+- Other approved formats configured by admin.
+
+### File management requirements
+
+- File size validation.
+- MIME type validation.
+- Secure upload.
+- Private object storage.
+- File metadata.
+- Upload progress.
+- Processing status.
+- Access authorization.
+- Soft deletion.
+- Replacement version tracking.
+
+For large videos, use presigned multipart uploads rather than sending large files through Express.
+
+Students can only access published resources belonging to their assigned courses or batches.
+
+---
+
+# MODULE G — Attendance Management
+
+Teachers must mark attendance within the application.
+
+## Attendance workflow
+
+1. Teacher opens an assigned class.
+2. System loads the enrolled student list.
+3. Teacher marks each student present or absent.
+4. Teacher submits attendance.
+5. System records the teacher, class and timestamp.
+6. Admin can review the records.
+7. CSV export becomes available.
+
+Attendance statuses:
+
+- PRESENT
+- ABSENT
+- LATE
+- EXCUSED
+
+### Attendance rules
+
+- One attendance record per student per class.
+- Only authorized teachers can mark attendance.
+- Teachers cannot silently overwrite submitted attendance.
+- Corrections must create audit entries.
+- Admin can correct attendance with a reason.
+- Students can only view their own attendance.
+- CSV exports must respect the requesting user's permissions.
+
+### CSV export fields
+
+- Student ID.
+- Student name.
+- Batch.
+- Course.
+- Class title.
+- Class date.
+- Attendance status.
+- Marked by.
+- Marked timestamp.
+
+---
+
+# MODULE H — Test and Quiz Management
+
+Admin and authorized teachers can create assessments.
+
+Assessment types:
+
+- MCQ.
+- Multiple select.
+- True/False.
+- Short answer.
+- Long answer.
+
+### Assessment configuration
+
+- Title.
+- Instructions.
+- Course.
+- Batch.
+- Questions.
+- Marks per question.
+- Negative marking.
+- Duration.
+- Start date/time.
+- End date/time.
+- Maximum attempts.
+- Publication status.
+
+### Student assessment experience
+
+Students can:
+
+- View upcoming assessments.
+- View instructions.
+- Start authorized tests.
+- Save answers.
+- Submit answers.
+- View submission confirmation.
+- View results after publication.
+
+### Test engine requirements
+
+- Server-side assessment timing.
+- Server-side answer validation.
+- Autosave.
+- Attempt tracking.
+- Submission timestamps.
+- Automatic MCQ evaluation.
+- Manual subjective evaluation.
+- Result publication controls.
+
+Do not expose correct answers before the configured result-release time.
+
+Prevent duplicate attempts beyond the configured limit.
+
+---
+
+# MODULE I — Fee Management
+
+Fee management is an essential ERP module.
+
+No payment gateway will be used in Version 1.
+
+## Fee structure
+
+Admin creates a fee plan with:
+
+- Total course fee.
+- Admission fee, if applicable.
+- Installments.
+- Due dates.
+- Late fee policy, if applicable.
+- Discounts.
+- Scholarship adjustments.
+
+## Student fee record
+
+Every student must have:
+
+- Total payable amount.
+- Amount paid.
+- Outstanding balance.
+- Next due date.
+- Payment status.
+- Installment history.
+
+Payment statuses:
+
+- UNPAID
+- PARTIALLY_PAID
+- PAID
+- OVERDUE
+- WAIVED
+
+## Manual payment recording
+
+Admin records:
+
+- Student ID.
+- Payment amount.
+- Payment date.
+- Payment mode.
+- Transaction/reference number.
+- Receipt number.
+- Notes.
+- Recorded by.
+
+Payment modes:
+
+- CASH.
+- UPI.
+- BANK_TRANSFER.
+- CHEQUE.
+- OTHER.
+
+### Financial integrity
+
+Payment records must be immutable after posting.
+
+If an incorrect payment is recorded:
+
+1. Admin creates a reversal/correction entry.
+2. Reason is mandatory.
+3. Audit log is generated.
+4. Correct payment can then be recorded.
+
+Do not simply delete financial history.
+
+All monetary values should be stored as integer paise, not floating-point numbers.
+
+Example:
+
+₹5,000 = 500000 paise.
+
+## Fee reminder automation
+
+Reminder triggers:
+
+- Before due date.
+- On due date.
+- After due date.
+- Configurable overdue intervals.
+
+Example:
+
+- 7 days before.
+- 3 days before.
+- On due date.
+- 3 days after.
+
+These are default configurable settings, not mandatory fixed intervals.
+
+Reminder delivery channels:
+
+- In-app notification.
+- Email through a configured provider.
+- Future WhatsApp/SMS integration.
+
+Reminder messages must never claim that a payment is pending if the outstanding balance is zero.
+
+Use idempotent background jobs to prevent duplicate notifications.
+
+---
+
+# MODULE J — Student Daily Study Planner
+
+This module is a major product differentiator.
+
+The system must first collect student input before generating the daily plan.
+
+## Daily check-in questions
+
+1. What did you study yesterday?
+2. How many hours did you study?
+3. How much time can you dedicate today?
+4. Which topics are strong?
+5. Which topics are weak?
+6. Which topics are difficult to understand?
+7. Which lectures are pending?
+8. Do you have an upcoming test?
+9. What is your primary academic goal today?
+
+Students can select topics from their enrolled courses.
+
+## Planner generation
+
+The planner uses:
+
+- Student availability.
+- Weak topics.
+- Strong topics.
+- Pending lectures.
+- Upcoming tests.
+- Assessment results.
+- Previous task completion.
+- Revision requirements.
+
+### Task categories
+
+- NEW_LEARNING.
+- REVISION.
+- PRACTICE.
+- RECORDED_LECTURE.
+- TEST_PREPARATION.
+- HOMEWORK.
+
+### Example
+
+Available time: 4 hours.
+
+| Activity | Duration |
+|---|---:|
+| Weak topic revision | 60 min |
+| Recorded lecture | 60 min |
+| Practice questions | 45 min |
+| Strong topic revision | 30 min |
+| Quiz | 45 min |
+
+Total: 240 minutes.
+
+## Planner requirements
+
+- Total scheduled duration cannot exceed declared availability.
+- Students can edit or reorder tasks.
+- Tasks can be marked completed, skipped or rescheduled.
+- The system records completion.
+- Weekly performance summaries are generated.
+- Repeatedly skipped tasks should influence future planning.
+- Student self-reported strengths and weaknesses must be distinguished from performance-derived insights.
+
+### AI implementation strategy
+
+Version 1: Deterministic planning engine using scheduling rules and topic priorities.
+
+Version 2: AI-assisted task prioritization and explanations.
+
+AI-generated tasks must remain bounded by the student's available time and actual enrolled syllabus.
+
+---
+
+# MODULE K — Ranker Batch Access Control
+
+Admin controls Ranker Batch membership.
+
+Workflow:
+
+1. Admin creates a Ranker Batch.
+2. Admin assigns eligible students.
+3. Student receives access.
+4. Ranker Batch content appears in the student's dashboard.
+5. Admin can revoke access.
+
+Authorization must be enforced on the backend for:
+
+- Courses.
+- Lectures.
+- Notes.
+- Tests.
+- Recordings.
+- Batch schedules.
+
+Do not rely on frontend menu visibility.
+
+Ranker access changes must be recorded in an audit log.
+
+---
+
+# MODULE L — Teacher Feedback
+
+Admin can configure Google Forms links.
+
+Configuration fields:
+
+- Feedback title.
+- Google Form URL.
+- Target batch.
+- Target teacher, if applicable.
+- Description.
+- Start date.
+- End date.
+- Status.
+
+Student dashboard displays active forms applicable to that student.
+
+Requirements:
+
+- Validate HTTPS URLs.
+- Restrict configuration to admin.
+- Open Google Forms securely.
+- Display the target and purpose of the form.
+- Allow admin to deactivate expired forms.
+
+Version 1 does not require Google Forms API integration or automatic response synchronization.
+
+---
+
+# MODULE M — Notification System
+
+Notification events:
+
+- Student account created.
+- Password activation invitation.
+- Class scheduled.
+- Class rescheduled.
+- Class cancelled.
+- Live class started.
+- Recording published.
+- Notes uploaded.
+- Test scheduled.
+- Test reminder.
+- Result published.
+- Fee reminder.
+- Payment recorded.
+- Study planner generated.
+
+Notification requirements:
+
+- In-app notification center.
+- Read/unread state.
+- Recipient targeting.
+- Delivery status.
+- Retry mechanism.
+- Duplicate prevention.
+- Notification preferences where applicable.
+
+---
+
+# 5. Application Navigation and UI Requirements
+
+## 5.1 Student Navigation
+
+- Dashboard
+- My Courses
+- My Batch
+- Class Schedule
+- Live Classes
+- Recorded Lectures
+- Notes & Materials
+- Tests & Quizzes
+- Results
+- Attendance
+- Fees
+- Daily Study Planner
+- Ranker Batch (conditional)
+- Teacher Feedback
+- Notifications
+- My Profile
+
+## 5.2 Teacher Navigation
+
+- Dashboard
+- My Batches
+- My Students
+- My Courses
+- Lecture Management
+- Notes Management
+- Class Schedule
+- Live Classroom
+- Attendance
+- Tests
+- Quizzes
+- Results
+- Notifications
+- My Profile
+
+## 5.3 Admin Navigation
+
+- Overview
+- Students
+- Teachers
+- Batches
+- Courses
+- Subjects
+- Class Schedule
+- Live Classes
+- Lectures
+- Study Materials
+- Attendance
+- Tests
+- Quizzes
+- Fees
+- Payments
+- Fee Reminders
+- Ranker Batch
+- Feedback Forms
+- Reports & Analytics
+- Notifications
+- Audit Logs
+- Settings
+
+## 5.4 Design System
+
+The UI must look like a professional education SaaS product, not a generic dashboard template.
+
+Suggested design palette:
+
+| Role | Color |
+|---|---|
+| Primary | #3B241B |
+| Background | #F2E8DA |
+| Accent | #8EC5FF |
+| Surface | #FFFFFF |
+| Main text | #29221F |
+| Muted text | #786E67 |
+| Success | #24845A |
+| Warning | #D68A26 |
+| Error | #C44848 |
+
+Design principles:
+
+- Consistent typography.
+- Spacious dashboard layouts.
+- Clear information hierarchy.
+- Responsive sidebar.
+- Functional tables.
+- Search and filters.
+- Accessible forms.
+- Empty states.
+- Loading states.
+- Error states.
+- Confirmation dialogs for destructive actions.
+- Mobile-responsive layouts.
+
+Avoid excessive gradients, unnecessary animations and oversized cards.
+
+---
+
+# 6. System Architecture
+
+## 6.1 Architecture Style
+
+Modular monolith.
+
+All core business modules operate in one backend application with strict internal module boundaries.
+
+Background processing runs in a separate worker process using the same codebase.
+
+## 6.2 Architecture Diagram
+
+```mermaid
+flowchart TB
+    A[React Web Application]
+    B[API Gateway / Express Backend]
+    C[Authentication and RBAC]
+    D[Student Module]
+    E[Teacher Module]
+    F[Admin Module]
+    G[Academic Module]
+    H[Fee Module]
+    I[Study Planner]
+    J[LiveKit]
+    K[MongoDB]
+    L[Redis and BullMQ]
+    M[S3 Object Storage]
+    N[Background Worker]
+    O[Notification Providers]
+
+    A --> B
+    B --> C
+    C --> D
+    C --> E
+    C --> F
+    B --> G
+    B --> H
+    B --> I
+    B --> J
+    B --> K
+    B --> L
+    B --> M
+    L --> N
+    N --> K
+    N --> O
+    J --> M
+```
+
+## 6.3 Frontend
+
+- React.
+- Vite.
+- TypeScript.
+- Tailwind CSS.
+- React Router.
+- TanStack Query.
+- React Hook Form.
+- Zod.
+- LiveKit React Components.
+- Socket.IO Client.
+
+## 6.4 Backend
+
+- Node.js.
+- Express.
+- TypeScript.
+- MongoDB.
+- Mongoose.
+- Redis.
+- BullMQ.
+- Socket.IO.
+- JWT authentication.
+- Zod request validation.
+- Structured logging.
+
+## 6.5 Infrastructure
+
+- Frontend: Vercel or equivalent.
+- Backend: Render or equivalent.
+- Database: MongoDB Atlas.
+- Redis: Managed Redis.
+- Video: LiveKit Cloud initially.
+- Storage: S3-compatible object storage.
+- Monitoring: Error tracking and centralized application logs.
+
+Production environments must use HTTPS.
+
+---
+
+# 7. Database Schema Specification
+
+Use MongoDB with Mongoose.
+
+All collections should include appropriate timestamps.
+
+Use ObjectId references for relationships.
+
+Important: A single-institute product does not require a complicated tenant architecture. Do not introduce multi-tenant routing in Version 1.
+
+## 7.1 users
+
+```json
+{
+  "_id": "ObjectId",
+  "name": "Student Name",
+  "email": "student@example.com",
+  "phone": "+91XXXXXXXXXX",
+  "passwordHash": "bcrypt-hash",
+  "role": "STUDENT",
+  "status": "ACTIVE",
+  "profileImage": null,
+  "lastLoginAt": null,
+  "createdAt": "Date",
+  "updatedAt": "Date"
+}
+```
+
+Indexes:
+- Unique normalized email.
+- Unique phone where applicable.
+- Role + status.
+
+## 7.2 students
+
+```json
+{
+  "_id": "ObjectId",
+  "userId": "ObjectId",
+  "studentId": "STU-0001",
+  "guardianName": "Guardian Name",
+  "guardianPhone": "+91XXXXXXXXXX",
+  "dateOfJoining": "Date",
+  "courseIds": ["ObjectId"],
+  "currentBatchId": "ObjectId",
+  "enrollmentStatus": "ACTIVE",
+  "createdAt": "Date",
+  "updatedAt": "Date"
+}
+```
+
+Indexes:
+- Unique studentId.
+- Unique userId.
+- currentBatchId.
+
+## 7.3 teachers
+
+```json
+{
+  "_id": "ObjectId",
+  "userId": "ObjectId",
+  "employeeId": "TCH-001",
+  "subjects": ["Mathematics", "Physics"],
+  "qualification": "Qualification",
+  "assignedBatchIds": ["ObjectId"],
+  "status": "ACTIVE",
+  "createdAt": "Date",
+  "updatedAt": "Date"
+}
+```
+
+## 7.4 batches
+
+```json
+{
+  "_id": "ObjectId",
+  "name": "Class 12 Science",
+  "code": "XII-SCI-A",
+  "description": "Science Batch",
+  "academicYear": "2026-2027",
+  "startDate": "Date",
+  "endDate": "Date",
+  "capacity": 100,
+  "isRankerBatch": false,
+  "courseIds": ["ObjectId"],
+  "teacherIds": ["ObjectId"],
+  "status": "ACTIVE",
+  "createdAt": "Date",
+  "updatedAt": "Date"
+}
+```
+
+## 7.5 batchEnrollments
+
+Use a separate enrollment collection to preserve batch history.
+
+```json
+{
+  "_id": "ObjectId",
+  "studentId": "ObjectId",
+  "batchId": "ObjectId",
+  "startDate": "Date",
+  "endDate": null,
+  "status": "ACTIVE",
+  "assignedBy": "ObjectId",
+  "createdAt": "Date"
+}
+```
+
+## 7.6 courses
+
+```json
+{
+  "_id": "ObjectId",
+  "title": "Advanced Mathematics",
+  "description": "Course Description",
+  "subject": "Mathematics",
+  "thumbnail": "storage-key",
+  "batchIds": ["ObjectId"],
+  "teacherIds": ["ObjectId"],
+  "moduleIds": ["ObjectId"],
+  "status": "PUBLISHED",
+  "createdAt": "Date",
+  "updatedAt": "Date"
+}
+```
+
+## 7.7 modules
+
+```json
+{
+  "_id": "ObjectId",
+  "courseId": "ObjectId",
+  "title": "Calculus",
+  "description": "Module Description",
+  "order": 1,
+  "status": "ACTIVE"
+}
+```
+
+## 7.8 classes
+
+```json
+{
+  "_id": "ObjectId",
+  "title": "Integration Lecture 01",
+  "courseId": "ObjectId",
+  "batchId": "ObjectId",
+  "teacherId": "ObjectId",
+  "classType": "LIVE",
+  "scheduledStart": "Date",
+  "scheduledEnd": "Date",
+  "actualStart": null,
+  "actualEnd": null,
+  "liveKitRoomName": null,
+  "status": "SCHEDULED",
+  "createdAt": "Date",
+  "updatedAt": "Date"
+}
+```
+
+## 7.9 lectures
+
+```json
+{
+  "_id": "ObjectId",
+  "title": "Introduction to Integration",
+  "description": "Lecture Description",
+  "courseId": "ObjectId",
+  "batchIds": ["ObjectId"],
+  "teacherId": "ObjectId",
+  "moduleId": "ObjectId",
+  "sourceType": "UPLOAD",
+  "storageKey": "private/lectures/video.mp4",
+  "durationSeconds": 3600,
+  "visibility": "PUBLISHED",
+  "processingStatus": "AVAILABLE",
+  "createdAt": "Date",
+  "updatedAt": "Date"
+}
+```
+
+Live recordings should link to their source class and recording metadata rather than creating duplicate media records.
+
+## 7.10 studyMaterials
+
+```json
+{
+  "_id": "ObjectId",
+  "title": "Integration Notes",
+  "description": "Chapter Notes",
+  "courseId": "ObjectId",
+  "batchIds": ["ObjectId"],
+  "teacherId": "ObjectId",
+  "fileKey": "private/notes/integration.pdf",
+  "mimeType": "application/pdf",
+  "fileSize": 1024000,
+  "visibility": "PUBLISHED",
+  "createdAt": "Date"
+}
+```
+
+## 7.11 attendance
+
+```json
+{
+  "_id": "ObjectId",
+  "classId": "ObjectId",
+  "studentId": "ObjectId",
+  "batchId": "ObjectId",
+  "status": "PRESENT",
+  "markedBy": "ObjectId",
+  "markedAt": "Date",
+  "correctionHistory": [],
+  "createdAt": "Date",
+  "updatedAt": "Date"
+}
+```
+
+Unique index:
+`classId + studentId`
+
+## 7.12 assessments
+
+```json
+{
+  "_id": "ObjectId",
+  "title": "Mathematics Unit Test",
+  "type": "TEST",
+  "courseId": "ObjectId",
+  "batchIds": ["ObjectId"],
+  "createdBy": "ObjectId",
+  "durationMinutes": 60,
+  "totalMarks": 100,
+  "negativeMarking": 0,
+  "startAt": "Date",
+  "endAt": "Date",
+  "maxAttempts": 1,
+  "questionIds": ["ObjectId"],
+  "publicationStatus": "PUBLISHED",
+  "resultReleaseAt": "Date",
+  "createdAt": "Date"
+}
+```
+
+## 7.13 questions
+
+```json
+{
+  "_id": "ObjectId",
+  "assessmentId": "ObjectId",
+  "questionText": "Question",
+  "type": "MCQ",
+  "options": [],
+  "correctAnswer": "Option ID",
+  "marks": 4,
+  "negativeMarks": 1,
+  "topic": "Integration"
+}
+```
+
+Correct answers must never be returned in student-facing assessment APIs before the permitted release time.
+
+## 7.14 assessmentAttempts
+
+```json
+{
+  "_id": "ObjectId",
+  "assessmentId": "ObjectId",
+  "studentId": "ObjectId",
+  "attemptNumber": 1,
+  "startedAt": "Date",
+  "submittedAt": null,
+  "answers": [],
+  "score": null,
+  "evaluationStatus": "IN_PROGRESS",
+  "resultPublished": false
+}
+```
+
+## 7.15 feePlans
+
+```json
+{
+  "_id": "ObjectId",
+  "name": "Annual Course Fee",
+  "totalAmountPaise": 5000000,
+  "installments": [
+    {
+      "name": "Installment 1",
+      "amountPaise": 2000000,
+      "dueDate": "Date"
+    }
+  ],
+  "status": "ACTIVE",
+  "createdAt": "Date"
+}
+```
+
+## 7.16 studentFeeAccounts
+
+```json
+{
+  "_id": "ObjectId",
+  "studentId": "ObjectId",
+  "feePlanId": "ObjectId",
+  "totalAmountPaise": 5000000,
+  "discountPaise": 0,
+  "waivedPaise": 0,
+  "status": "UNPAID",
+  "createdAt": "Date",
+  "updatedAt": "Date"
+}
+```
+
+## 7.17 feeInstallments
+
+```json
+{
+  "_id": "ObjectId",
+  "feeAccountId": "ObjectId",
+  "name": "Installment 1",
+  "amountPaise": 2000000,
+  "dueDate": "Date",
+  "status": "UNPAID"
+}
+```
+
+## 7.18 feeTransactions
+
+```json
+{
+  "_id": "ObjectId",
+  "feeAccountId": "ObjectId",
+  "studentId": "ObjectId",
+  "type": "PAYMENT",
+  "amountPaise": 2000000,
+  "paymentMode": "UPI",
+  "referenceNumber": "UPI-REFERENCE",
+  "receiptNumber": "RCT-00001",
+  "recordedBy": "ObjectId",
+  "recordedAt": "Date",
+  "reversalOf": null,
+  "reason": null
+}
+```
+
+Transaction types:
+- PAYMENT
+- REVERSAL
+- REFUND
+- ADJUSTMENT
+
+Posted transactions must not be deleted or silently overwritten.
+
+## 7.19 feeReminders
+
+```json
+{
+  "_id": "ObjectId",
+  "feeAccountId": "ObjectId",
+  "installmentId": "ObjectId",
+  "studentId": "ObjectId",
+  "scheduledAt": "Date",
+  "channel": "IN_APP",
+  "status": "PENDING",
+  "sentAt": null,
+  "idempotencyKey": "unique-key"
+}
+```
+
+## 7.20 dailyCheckIns
+
+```json
+{
+  "_id": "ObjectId",
+  "studentId": "ObjectId",
+  "date": "Date",
+  "yesterdayStudyMinutes": 120,
+  "availableStudyMinutes": 240,
+  "completedTopics": ["ObjectId"],
+  "strongTopics": ["ObjectId"],
+  "weakTopics": ["ObjectId"],
+  "difficultTopics": ["ObjectId"],
+  "pendingLectureIds": ["ObjectId"],
+  "upcomingTestIds": ["ObjectId"],
+  "goal": "Complete Integration",
+  "createdAt": "Date"
+}
+```
+
+Unique index:
+`studentId + date`
+
+## 7.21 studyTasks
+
+```json
+{
+  "_id": "ObjectId",
+  "studentId": "ObjectId",
+  "checkInId": "ObjectId",
+  "title": "Practice Integration",
+  "topicId": "ObjectId",
+  "taskType": "PRACTICE",
+  "estimatedMinutes": 45,
+  "scheduledStart": "Date",
+  "status": "PENDING",
+  "completedAt": null,
+  "priority": 1
+}
+```
+
+## 7.22 feedbackForms
+
+```json
+{
+  "_id": "ObjectId",
+  "title": "Teacher Feedback",
+  "description": "Share your feedback",
+  "googleFormUrl": "https://forms.google.com/...",
+  "targetBatchIds": ["ObjectId"],
+  "targetTeacherId": "ObjectId",
+  "startAt": "Date",
+  "endAt": "Date",
+  "status": "ACTIVE",
+  "createdBy": "ObjectId"
+}
+```
+
+## 7.23 liveRecordings
+
+```json
+{
+  "_id": "ObjectId",
+  "classId": "ObjectId",
+  "liveKitRoomName": "class-room-id",
+  "egressId": "egress-id",
+  "storageKey": "private/recordings/class.mp4",
+  "durationSeconds": 3600,
+  "fileSize": 0,
+  "status": "PROCESSING",
+  "publishedAt": null,
+  "createdAt": "Date"
+}
+```
+
+## 7.24 notifications
+
+```json
+{
+  "_id": "ObjectId",
+  "recipientId": "ObjectId",
+  "title": "Class Scheduled",
+  "message": "Your next class is scheduled.",
+  "type": "CLASS_SCHEDULED",
+  "relatedEntityId": "ObjectId",
+  "readAt": null,
+  "createdAt": "Date"
+}
+```
+
+## 7.25 auditLogs
+
+```json
+{
+  "_id": "ObjectId",
+  "actorId": "ObjectId",
+  "action": "FEE_PAYMENT_RECORDED",
+  "entityType": "FeeTransaction",
+  "entityId": "ObjectId",
+  "before": {},
+  "after": {},
+  "reason": "Payment received",
+  "ipAddress": "masked-or-controlled",
+  "createdAt": "Date"
+}
+```
+
+Audit logs must be append-only from the application layer.
+
+---
+
+# 8. API Specification
+
+Base URL:
+
+`/api/v1`
+
+All endpoints must use JSON except file upload and download operations.
+
+Standard response:
+
+```json
+{
+  "success": true,
+  "message": "Operation successful",
+  "data": {},
+  "meta": {}
+}
+```
+
+Standard error:
+
+```json
+{
+  "success": false,
+  "message": "Validation failed",
+  "code": "VALIDATION_ERROR",
+  "details": []
+}
+```
+
+## 8.1 Authentication APIs
+
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | /auth/login | Public |
+| POST | /auth/refresh | Refresh cookie |
+| POST | /auth/logout | Authenticated |
+| POST | /auth/forgot-password | Public |
+| POST | /auth/reset-password | Reset token |
+| GET | /auth/me | Authenticated |
+| POST | /auth/change-password | Authenticated |
+
+No public student registration endpoint.
+
+## 8.2 Admin APIs
+
+### Student management
+
+| Method | Endpoint |
+|---|---|
+| POST | /admin/students |
+| GET | /admin/students |
+| GET | /admin/students/:id |
+| PATCH | /admin/students/:id |
+| PATCH | /admin/students/:id/status |
+| POST | /admin/students/:id/assign-batch |
+| GET | /admin/students/:id/academic-summary |
+
+### Teacher management
+
+| Method | Endpoint |
+|---|---|
+| POST | /admin/teachers |
+| GET | /admin/teachers |
+| GET | /admin/teachers/:id |
+| PATCH | /admin/teachers/:id |
+| PATCH | /admin/teachers/:id/status |
+| POST | /admin/teachers/:id/assign-batches |
+
+### Batch management
+
+| Method | Endpoint |
+|---|---|
+| POST | /admin/batches |
+| GET | /admin/batches |
+| GET | /admin/batches/:id |
+| PATCH | /admin/batches/:id |
+| POST | /admin/batches/:id/students |
+| DELETE | /admin/batches/:id/students/:studentId |
+| PATCH | /admin/batches/:id/ranker-access |
+
+### Course management
+
+| Method | Endpoint |
+|---|---|
+| POST | /admin/courses |
+| GET | /admin/courses |
+| PATCH | /admin/courses/:id |
+| DELETE | /admin/courses/:id |
+
+### Fee management
+
+| Method | Endpoint |
+|---|---|
+| POST | /admin/fee-plans |
+| GET | /admin/fee-plans |
+| POST | /admin/students/:id/fee-account |
+| GET | /admin/fee-accounts |
+| GET | /admin/fee-accounts/:id |
+| POST | /admin/fee-accounts/:id/payments |
+| POST | /admin/fee-transactions/:id/reverse |
+| GET | /admin/fee-accounts/:id/ledger |
+| GET | /admin/reports/fees |
+
+### Feedback
+
+| Method | Endpoint |
+|---|---|
+| POST | /admin/feedback-forms |
+| GET | /admin/feedback-forms |
+| PATCH | /admin/feedback-forms/:id |
+| DELETE | /admin/feedback-forms/:id |
+
+### Analytics and audit
+
+| Method | Endpoint |
+|---|---|
+| GET | /admin/analytics/overview |
+| GET | /admin/analytics/students |
+| GET | /admin/analytics/attendance |
+| GET | /admin/analytics/fees |
+| GET | /admin/audit-logs |
+
+## 8.3 Teacher APIs
+
+| Method | Endpoint |
+|---|---|
+| GET | /teacher/dashboard |
+| GET | /teacher/batches |
+| GET | /teacher/students |
+| POST | /teacher/courses |
+| PATCH | /teacher/courses/:id |
+| POST | /teacher/classes |
+| GET | /teacher/classes |
+| PATCH | /teacher/classes/:id |
+| POST | /teacher/classes/:id/start |
+| POST | /teacher/classes/:id/end |
+| POST | /teacher/classes/:id/livekit-token |
+| POST | /teacher/classes/:id/attendance |
+| PATCH | /teacher/classes/:id/attendance |
+| GET | /teacher/classes/:id/attendance |
+| GET | /teacher/attendance/export |
+| POST | /teacher/lectures |
+| POST | /teacher/materials |
+| POST | /teacher/assessments |
+| PATCH | /teacher/assessments/:id |
+| POST | /teacher/assessments/:id/publish |
+| GET | /teacher/assessments/:id/results |
+| POST | /teacher/assessments/:id/evaluate |
+
+Teacher endpoints must enforce assigned-batch and assigned-course ownership.
+
+## 8.4 Student APIs
+
+| Method | Endpoint |
+|---|---|
+| GET | /student/dashboard |
+| GET | /student/profile |
+| PATCH | /student/profile |
+| GET | /student/courses |
+| GET | /student/batches |
+| GET | /student/schedule |
+| GET | /student/classes/:id |
+| POST | /student/classes/:id/livekit-token |
+| GET | /student/lectures |
+| GET | /student/materials |
+| GET | /student/assessments |
+| GET | /student/assessments/:id |
+| POST | /student/assessments/:id/start |
+| PUT | /student/attempts/:id/answers |
+| POST | /student/attempts/:id/submit |
+| GET | /student/results |
+| GET | /student/attendance |
+| GET | /student/fees |
+| GET | /student/fees/transactions |
+| POST | /student/study-checkins |
+| GET | /student/study-checkins/today |
+| GET | /student/study-tasks |
+| PATCH | /student/study-tasks/:id |
+| GET | /student/feedback-forms |
+| GET | /student/notifications |
+
+Students must never be able to supply another student's ID to retrieve that student's private records.
+
+## 8.5 Common APIs
+
+| Method | Endpoint |
+|---|---|
+| GET | /notifications |
+| PATCH | /notifications/:id/read |
+| POST | /uploads/presign |
+| POST | /uploads/complete |
+| GET | /files/:id/access |
+| GET | /health |
+| GET | /ready |
+
+File access APIs must verify resource ownership and publication permissions.
+
+## 8.6 LiveKit Webhooks
+
+Endpoint:
+
+`POST /api/v1/webhooks/livekit`
+
+Handle:
+
+- Participant joined.
+- Participant left.
+- Room started.
+- Room finished.
+- Egress started.
+- Egress ended.
+- Egress failed.
+
+Requirements:
+
+- Verify webhook authenticity.
+- Use idempotent event processing.
+- Prevent duplicate recording entries.
+- Reconcile missing or delayed events.
+- Never trust a browser-provided recording status.
+
+---
+
+# 9. Permission Matrix
+
+| Feature | Admin | Teacher | Student |
+|---|---|---|---|
+| Create students | Full | No | No |
+| Edit students | Full | Limited assigned information | Own permitted profile |
+| Create teachers | Full | No | No |
+| Manage batches | Full | Assigned scope | View own |
+| Manage courses | Full | Assigned scope | View assigned |
+| Upload lectures | Full | Assigned scope | No |
+| Upload notes | Full | Assigned scope | No |
+| Schedule classes | Full | Assigned scope | View |
+| Start live class | Full | Assigned class | Join |
+| Mark attendance | Full | Assigned class | No |
+| Export attendance | All | Assigned batches | No |
+| Create assessments | Full | Assigned scope | No |
+| Attempt assessments | View | Manage | Own attempts |
+| View results | All | Assigned scope | Own results |
+| Manage fees | Full | No | View own |
+| Record payments | Full | No | No |
+| Configure reminders | Full | No | No |
+| Manage Ranker Batch | Full | No | No |
+| Access Ranker content | All | Assigned scope | Authorized only |
+| Manage feedback links | Full | No | View applicable |
+| Study planner | View analytics | No | Own |
+| Audit logs | Full | No | No |
+| Global settings | Full | No | No |
+
+Permission enforcement must happen in the backend service layer and database queries, not only in React route guards.
+
+---
+
+# 10. Security Requirements
+
+## Authentication
+
+- Password hashing using Argon2id or bcrypt with an appropriate work factor.
+- Short-lived access tokens.
+- Rotating refresh tokens.
+- Secure, HttpOnly and SameSite cookies for refresh tokens.
+- Refresh-token revocation.
+- Rate limiting.
+- Brute-force protection.
+- Secure password-reset workflow.
+
+## Authorization
+
+- Role-based access control.
+- Resource ownership verification.
+- Batch membership verification.
+- Course membership verification.
+- Ranker Batch checks.
+- LiveKit room authorization.
+
+## File security
+
+- Private storage buckets.
+- Signed upload/download URLs.
+- MIME and extension validation.
+- Upload size limits.
+- Malware scanning where available.
+- No public file buckets for student records or recordings.
+
+## Application security
+
+- HTTPS.
+- CORS allowlist.
+- Helmet security headers.
+- Request validation.
+- MongoDB query sanitization.
+- Protection against NoSQL injection.
+- CSRF protection when cookie-based authentication is used.
+- Secrets managed through environment variables.
+- No API secrets in frontend builds.
+
+## Financial security
+
+- Append-only transaction history.
+- Atomic payment posting.
+- Unique receipt numbers.
+- Reversal instead of deletion.
+- Audit trail for all adjustments.
+- Reconciliation reports.
+
+## Privacy
+
+- Restrict access to personal and guardian information.
+- Collect only necessary data.
+- Establish retention and deletion policies.
+- Maintain access and administrative audit records.
+- Implement appropriate consent and privacy disclosures.
+
+---
+
+# 11. Background Jobs and Automation
+
+Use BullMQ with Redis.
+
+Required queues:
+
+1. notification-queue
+2. fee-reminder-queue
+3. recording-processing-queue
+4. report-export-queue
+5. assessment-scheduling-queue
+
+### Fee reminder worker
+
+Runs periodically.
+
+Workflow:
+
+1. Find installments approaching their reminder date.
+2. Recalculate the outstanding balance.
+3. Check whether a reminder has already been delivered.
+4. Create a reminder job using a unique idempotency key.
+5. Deliver the notification.
+6. Record delivery status.
+7. Retry transient failures.
+8. Stop reminders if the balance is settled.
+
+### Recording worker
+
+1. Receive verified LiveKit Egress event.
+2. Check recording status.
+3. Validate object storage location.
+4. Update recording metadata.
+5. Mark recording available after validation.
+6. Notify applicable students.
+
+### Report worker
+
+Generate attendance CSV and administrative reports asynchronously for larger datasets.
+
+---
+
+# 12. Non-Functional Requirements
+
+## Performance
+
+- Paginated APIs.
+- Indexed database queries.
+- Efficient dashboard aggregation.
+- Lazy loading of media.
+- Background processing of large jobs.
+- Avoid unbounded MongoDB queries.
+
+## Reliability
+
+- Automated database backups.
+- Retryable background jobs.
+- Idempotent webhook processing.
+- Recording failure detection.
+- Structured logs.
+- Error monitoring.
+
+## Scalability
+
+- Stateless API instances.
+- Redis-backed shared state.
+- Object storage for media.
+- Separate worker deployment.
+- LiveKit SFU capacity planning.
+
+## Accessibility
+
+- Keyboard-accessible controls.
+- Semantic HTML.
+- Proper labels.
+- Contrast compliance.
+- Responsive layouts.
+
+## Browser support
+
+- Latest Chrome.
+- Latest Edge.
+- Latest Firefox.
+- Latest Safari.
+
+Mobile browser access must be supported for essential student functions.
+
+---
+
+# 13. Recommended Repository Structure
+
+```text
+coachingos/
+│
+├── client/
+│   ├── src/
+│   │   ├── app/
+│   │   ├── routes/
+│   │   ├── components/
+│   │   ├── layouts/
+│   │   ├── features/
+│   │   │   ├── auth/
+│   │   │   ├── admin/
+│   │   │   ├── teacher/
+│   │   │   ├── student/
+│   │   │   ├── courses/
+│   │   │   ├── live-class/
+│   │   │   ├── attendance/
+│   │   │   ├── assessments/
+│   │   │   ├── fees/
+│   │   │   ├── study-planner/
+│   │   │   └── notifications/
+│   │   ├── hooks/
+│   │   ├── services/
+│   │   ├── schemas/
+│   │   ├── types/
+│   │   └── utils/
+│   └── package.json
+│
+├── server/
+│   ├── src/
+│   │   ├── config/
+│   │   ├── middleware/
+│   │   ├── modules/
+│   │   │   ├── auth/
+│   │   │   ├── users/
+│   │   │   ├── students/
+│   │   │   ├── teachers/
+│   │   │   ├── batches/
+│   │   │   ├── courses/
+│   │   │   ├── classes/
+│   │   │   ├── livekit/
+│   │   │   ├── lectures/
+│   │   │   ├── materials/
+│   │   │   ├── attendance/
+│   │   │   ├── assessments/
+│   │   │   ├── fees/
+│   │   │   ├── study-planner/
+│   │   │   ├── feedback/
+│   │   │   ├── notifications/
+│   │   │   ├── reports/
+│   │   │   └── audit/
+│   │   ├── workers/
+│   │   ├── jobs/
+│   │   ├── sockets/
+│   │   ├── utils/
+│   │   ├── app.ts
+│   │   └── server.ts
+│   └── package.json
+│
+├── shared/
+│   ├── types/
+│   ├── schemas/
+│   └── constants/
+│
+├── docs/
+│   ├── PRD.md
+│   ├── DATABASE.md
+│   ├── API.md
+│   ├── RBAC.md
+│   ├── ARCHITECTURE.md
+│   └── DEPLOYMENT.md
+│
+├── docker-compose.yml
+├── .env.example
+├── README.md
+└── package.json
+```
+
+The implementation should retain clear module boundaries and avoid putting business logic directly inside route handlers.
+
+---
+
+# 14. Environment Variables
+
+Example `.env.example`:
+
+```env
+NODE_ENV=development
+PORT=5000
+
+CLIENT_URL=http://localhost:5173
+API_URL=http://localhost:5000
+
+MONGODB_URI=
+REDIS_URL=
+
+JWT_ACCESS_SECRET=
+JWT_REFRESH_SECRET=
+JWT_ACCESS_EXPIRES_IN=15m
+
+LIVEKIT_URL=
+LIVEKIT_API_KEY=
+LIVEKIT_API_SECRET=
+
+S3_ENDPOINT=
+S3_BUCKET=
+S3_ACCESS_KEY=
+S3_SECRET_KEY=
+S3_REGION=
+
+EMAIL_PROVIDER_API_KEY=
+EMAIL_FROM=
+
+APP_TIMEZONE=Asia/Kolkata
+```
+
+Production secrets must be generated securely and stored in the hosting provider's secret manager.
+
+Do not commit `.env` files.
+
+---
+
+# 15. Testing Strategy
+
+## Unit testing
+
+- Authentication services.
+- Role permissions.
+- Fee calculations.
+- Installment calculations.
+- Attendance validation.
+- Study planner scheduling.
+- Assessment evaluation.
+- Reminder generation.
+
+## Integration testing
+
+- Admin creates student.
+- Admin assigns batch.
+- Teacher schedules class.
+- Student views class.
+- Teacher marks attendance.
+- Student views attendance.
+- Admin records payment.
+- Student sees updated fee balance.
+- Fee reminder stops after payment.
+- Teacher uploads lecture.
+- Student accesses published lecture.
+
+## Security testing
+
+- Student attempts admin API.
+- Teacher accesses unauthorized batch.
+- Student accesses another student's records.
+- Unauthorized recording access.
+- Invalid LiveKit token.
+- Expired refresh token.
+- Manipulated assessment submission.
+- Duplicate payment request.
+- Duplicate webhook delivery.
+
+## Load testing
+
+Mandatory scenarios:
+
+- 100 simultaneous student dashboard requests.
+- 100 viewers joining a LiveKit room.
+- Recording active during 100 concurrent viewers.
+- 100 concurrent schedule requests.
+- Concurrent quiz submissions.
+- Bulk notification processing.
+
+Use k6 for HTTP load testing and LiveKit-specific load testing tools for video infrastructure.
+
+---
+
+# 16. Deployment Architecture
+
+## Development
+
+- Frontend: localhost:5173.
+- Backend: localhost:5000.
+- MongoDB local or Atlas development database.
+- Redis local or managed development instance.
+- LiveKit development project.
+- S3-compatible development storage.
+
+## Production
+
+Frontend:
+- Vercel or equivalent.
+
+Backend:
+- Render or equivalent.
+
+Worker:
+- Separate background worker process.
+
+Database:
+- MongoDB Atlas.
+
+Redis:
+- Managed Redis.
+
+Live video:
+- LiveKit Cloud.
+
+Storage:
+- Private S3-compatible bucket.
+
+### Deployment requirements
+
+- Separate development and production environments.
+- Automated database backups.
+- Environment-specific secrets.
+- CI/CD pipeline.
+- Health checks.
+- Worker health monitoring.
+- Error tracking.
+- Deployment rollback procedure.
+
+---
+
+# 17. Development Milestones and Deliverables
+
+## Sprint 1 — Foundation
+
+- Project structure.
+- Authentication.
+- Admin bootstrap.
+- User management.
+- RBAC.
+- Database configuration.
+
+Deliverable: Functional role-based login and dashboards.
+
+## Sprint 2 — Academic Management
+
+- Student management.
+- Teacher management.
+- Batch management.
+- Course management.
+- Enrollment.
+
+Deliverable: Fully connected academic management.
+
+## Sprint 3 — Learning Management
+
+- Class scheduling.
+- Lecture upload.
+- Notes upload.
+- Student course access.
+- Recorded lecture playback.
+
+Deliverable: Functional LMS.
+
+## Sprint 4 — Live Classroom
+
+- LiveKit integration.
+- Teacher streaming.
+- Student viewer mode.
+- Recording pipeline.
+- Recording publication.
+
+Deliverable: End-to-end live lecture workflow.
+
+## Sprint 5 — Attendance and Assessment
+
+- Attendance.
+- CSV export.
+- Test management.
+- Quiz engine.
+- Assessment attempts.
+- Result publication.
+
+Deliverable: Complete academic operations.
+
+## Sprint 6 — Fees and Notifications
+
+- Fee plans.
+- Installments.
+- Manual payment recording.
+- Payment receipts.
+- Fee reminders.
+- Notification center.
+
+Deliverable: Institute financial management.
+
+## Sprint 7 — Student Intelligence
+
+- Daily check-in.
+- Study planner.
+- Task tracking.
+- Topic analysis.
+- Ranker Batch.
+- Feedback links.
+
+Deliverable: Complete student experience.
+
+## Sprint 8 — Production Readiness
+
+- Security testing.
+- Performance testing.
+- 100-viewer video testing.
+- Error monitoring.
+- Backup validation.
+- Production deployment.
+
+Deliverable: Production-ready release candidate.
+
+---
+
+# 18. Definition of Done
+
+A feature is not complete merely because its frontend screen exists.
+
+Every module must have:
+
+1. Working frontend.
+2. Working backend endpoint.
+3. Database persistence.
+4. Server-side permission enforcement.
+5. Input validation.
+6. Error handling.
+7. Loading and empty states.
+8. Success and failure notifications.
+9. Audit history where necessary.
+10. Automated tests.
+11. Documentation.
+
+No mock data should be presented as real production data.
+
+No button should be decorative or non-functional.
+
+No form should silently discard its input.
+
+No file upload should pretend to succeed without storage confirmation.
+
+No payment should update the balance without a valid ledger transaction.
+
+No live lecture should be considered operational until teacher joining, student viewing, token authorization and recording workflows have been tested.
+
+---
+
+# 19. Final Product Acceptance Checklist
+
+### Authentication
+- [ ] Admin login works.
+- [ ] Teacher login works.
+- [ ] Student login works.
+- [ ] Admin provisions students.
+- [ ] Password reset works.
+- [ ] Role-based access works.
+
+### Admin
+- [ ] Manage students.
+- [ ] Manage teachers.
+- [ ] Manage courses.
+- [ ] Manage batches.
+- [ ] Manage enrollment.
+- [ ] Manage fees.
+- [ ] Manage feedback.
+- [ ] Manage Ranker Batch.
+- [ ] View reports.
+
+### Teacher
+- [ ] View assigned students.
+- [ ] Upload lectures.
+- [ ] Upload notes.
+- [ ] Schedule classes.
+- [ ] Start live classes.
+- [ ] Record lectures.
+- [ ] Mark attendance.
+- [ ] Export attendance CSV.
+- [ ] Create tests and quizzes.
+
+### Student
+- [ ] View personal dashboard.
+- [ ] View class schedule.
+- [ ] Join live classes.
+- [ ] Watch recorded lectures.
+- [ ] Download notes.
+- [ ] View tests.
+- [ ] Attempt quizzes.
+- [ ] View attendance.
+- [ ] View fees.
+- [ ] Access Ranker Batch when authorized.
+- [ ] Open feedback forms.
+- [ ] Complete daily check-in.
+- [ ] Receive personalized study tasks.
+
+### Production
+- [ ] 100-viewer test passed.
+- [ ] Recording tested.
+- [ ] File access secured.
+- [ ] Payment ledger validated.
+- [ ] Background reminders validated.
+- [ ] Backup and recovery tested.
+- [ ] Monitoring configured.
+
+---
+
+# 20. Future Product Roadmap
+
+Potential Version 2 features:
+
+- WhatsApp fee reminders.
+- Online payment gateway.
+- AI academic tutor.
+- AI-generated question papers.
+- Student performance prediction.
+- Parent portal.
+- Parent notifications.
+- Teacher performance analytics.
+- Advanced learning recommendations.
+- Mobile applications.
+- Multi-institute SaaS architecture.
+- Automated report cards.
+
+These features must not delay the first reliable release.
+
+---
+
+# FINAL ENGINEERING PRINCIPLE
+
+CoachingOS must operate as one connected system.
+
+When an admin creates a student, that student must become available for batch enrollment.
+
+When a teacher schedules a class, it must automatically appear in the relevant students' schedules.
+
+When a teacher uploads notes, authorized students must be able to access them.
+
+When attendance is marked, it must appear in the student's attendance history and admin reports.
+
+When a payment is recorded, the outstanding balance and fee reminder schedule must update.
+
+When a live lecture ends, its recording must be processed and made available to authorized students.
+
+When a student completes a daily check-in, the study planner must use that information to create a realistic daily plan.
+
+**The objective is not to create separate dashboards. The objective is to create one reliable coaching institute operating system.**

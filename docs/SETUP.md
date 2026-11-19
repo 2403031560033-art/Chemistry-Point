@@ -1,0 +1,65 @@
+# CoachingOS — Local Setup, First-Admin Bootstrap & Admin Recovery
+
+## 1. Prerequisites
+- **Node.js** 22+ and **npm** 10+
+- **PostgreSQL** 16+ (default local port `5433`, databases `coachingos_dev`, `coachingos_test`, `coachingos_e2e`)
+- **Redis** 7+ (default local port `6380`)
+
+`docker-compose.yml` provides both services on ports `5433` and `6380`, and `docker/postgres-init/01-create-databases.sql` creates `coachingos_test` and `coachingos_e2e` automatically.
+
+## 2. Environment variables
+Copy `.env.example` to `.env` in the repository root. Never commit `.env`.
+
+Required variables validated at startup by `backend/src/config/env.ts` (Zod):
+- `DATABASE_URL` — PostgreSQL connection string
+- `REDIS_URL` — Redis connection string
+- `JWT_ACCESS_SECRET` — at least 32 characters (HS256 access-token signing key)
+- `ACCESS_TOKEN_TTL_SECONDS` — access token lifetime in seconds (default `900` = 15 minutes)
+- `SESSION_TTL_DAYS` — absolute session lifetime in days from login (default `7`, D-44)
+- `CLIENT_ORIGIN` — comma-separated browser origin allowlist (e.g. `http://localhost:5173`)
+- `COOKIE_SECURE` — `true` required when `NODE_ENV=production`
+- `LOGIN_IP_MAX_FAILURES` — generous per-IP failed-login threshold (default `300` per `LOGIN_IP_WINDOW_SECONDS=900`, D-46; no account lockout)
+- `APP_TIMEZONE` — `Asia/Kolkata`
+
+There are **no email provider variables** in Version 1 (D-02).
+
+## 3. Database migrations
+All schema changes live in `prisma/migrations/` and are committed to version control:
+- `20261118000000_phase1_init` — `User`, `Session`, `RefreshToken`, `AuditLog` tables, indexes, foreign keys and the `audit_log_immutable` trigger.
+- `20261118000001_remove_account_lockout` — removes `failedLoginCount` and `lockedUntil` from `User` per D-46.
+
+Apply migrations to the configured database:
+```bash
+npm run db:migrate
+```
+
+## 4. One-time first-admin bootstrap (D-03)
+There is **no public signup endpoint**. Before handing the system to the client, the developer creates the first `ADMIN` account on the server:
+
+```bash
+npm run admin:bootstrap -- --login ADMIN-01 --name "Chemistry Point Admin" --password "<InitialTemporaryPassword>"
+```
+Or run `npm run admin:bootstrap` interactively without flags.
+
+Behaviour:
+1. Checks inside a database transaction whether any `ADMIN` row exists. If one already exists, the script **refuses to run** and exits with code `1`.
+2. Validates the login ID (`3–32` characters, `A–Z a–z 0–9 . _ -`) and password rules (at least 8 characters, not on the common-password blocklist, not equal to the login ID; D-43).
+3. Hashes the password with Argon2id (`19 MiB`, `t=2`, `p=1`) and sets `mustChangePassword = true`.
+4. Appends an `ADMIN_BOOTSTRAPPED` row (`actorType = SYSTEM_CLI`) to `AuditLog`.
+5. Never prints or logs the password.
+6. When the client signs in for the first time, the platform forces them to set their own personal password before any other page or API can be used.
+
+## 5. Main-admin password recovery (D-02)
+If an administrator forgets their password and no other active administrator is available to reset it in the Admin portal, the developer runs the server-side recovery command:
+
+```bash
+npm run admin:recover -- --login ADMIN-01 --password "<NewTemporaryPassword>"
+```
+Optional flag: `--reactivate` (if the admin account was also `INACTIVE`, restores it to `ACTIVE`).
+
+Behaviour:
+1. Refuses to run on `STUDENT` or `TEACHER` accounts (those are reset by Admin inside the Admin portal).
+2. Validates and hashes the new temporary password with Argon2id.
+3. Sets `mustChangePassword = true`.
+4. Immediately revokes all active sessions of that admin (`revokedReason = ADMIN_RECOVERY`).
+5. Appends an `ADMIN_RECOVERY_CLI` row to `AuditLog`.

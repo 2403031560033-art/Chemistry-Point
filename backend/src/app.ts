@@ -1,0 +1,85 @@
+import { randomUUID } from 'node:crypto';
+import cookieParser from 'cookie-parser';
+import cors from 'cors';
+import express, { type Express } from 'express';
+import helmet from 'helmet';
+import { pinoHttp } from 'pino-http';
+import type { AppDeps } from './deps.js';
+import { registerRoutes } from './http/register.js';
+import type { RouteDef } from './http/route.js';
+import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
+import { authRoutes } from './modules/auth/auth.routes.js';
+import { portalAcademicRoutes } from './modules/academic-portal/portal.routes.js';
+import { adminBatchRoutes } from './modules/batches/batches.routes.js';
+import { courseRoutes } from './modules/courses/courses.routes.js';
+import { healthRoutes } from './modules/health/health.routes.js';
+import { adminStudentRoutes } from './modules/students/students.routes.js';
+import { subjectRoutes } from './modules/subjects/subjects.routes.js';
+import { adminTeacherRoutes } from './modules/teachers/teachers.routes.js';
+import { userRoutes } from './modules/users/users.routes.js';
+
+export const API_PREFIX = '/api/v1';
+
+export function buildRoutes(deps: AppDeps): RouteDef[] {
+  return [
+    ...healthRoutes(deps),
+    ...authRoutes(deps),
+    ...userRoutes(deps),
+    ...subjectRoutes(deps),
+    ...courseRoutes(deps),
+    ...adminTeacherRoutes(deps),
+    ...adminStudentRoutes(deps),
+    ...adminBatchRoutes(deps),
+    ...portalAcademicRoutes(deps),
+  ];
+}
+
+export function createApp(deps: AppDeps): Express {
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', deps.env.TRUST_PROXY);
+
+  app.use(
+    pinoHttp({
+      logger: deps.logger,
+      genReqId: (req, res) => {
+        const id = randomUUID();
+        res.setHeader('X-Request-Id', id);
+        return id;
+      },
+      // Request bodies are never logged; headers with credentials are redacted in lib/logger.ts.
+      serializers: {
+        req: (req: { id: string; method: string; url: string; headers: Record<string, unknown> }) => ({
+          id: req.id,
+          method: req.method,
+          url: req.url,
+          headers: req.headers,
+        }),
+      },
+    }),
+  );
+  app.use(
+    helmet({
+      contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+      crossOriginResourcePolicy: { policy: 'same-site' },
+    }),
+  );
+  app.use(
+    cors({
+      origin: (origin, cb) => cb(null, !origin || deps.env.CLIENT_ORIGIN.includes(origin)),
+      credentials: true,
+    }),
+  );
+  app.use(express.json({ limit: '100kb' }));
+  app.use(cookieParser());
+
+  const api = express.Router();
+  const routes = buildRoutes(deps);
+  registerRoutes(api, routes, deps);
+  app.use(API_PREFIX, api);
+  app.locals.routes = routes;
+
+  app.use(notFoundHandler);
+  app.use(errorHandler(deps.logger));
+  return app;
+}

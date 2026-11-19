@@ -1,0 +1,28 @@
+{
+  "name": "coachingos",
+  "private": true,
+  "version": "0.1.0",
+  "description": "CoachingOS - single-institute coaching management and learning platform",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev:backend": "npm run dev -w backend",
+    "dev:frontend": "npm run dev -w frontend",
+    "lint": "npm run lint -w backend && npm run lint -w frontend",
+    "typecheck": "npm run typecheck -w backend && npm run typecheck -w frontend",
+    "test": "npm run test -w backend && npm run test -w frontend",
+    "build": "npm run build -w backend && npm run build -w frontend",
+    "test:e2e": "npm run test:e2e -w frontend",
+    "db:generate": "npm run db:generate -w backend",
+    "db:migrate": "npm run db:migrate -w backend",
+    "db:migrate:dev": "npm run db:migrate:dev -w backend",
+    "db:reset:test": "npm run db:reset:test -w backend",
+    "admin:bootstrap": "npm run admin:bootstrap -w backend",
+    "admin:recover": "npm run admin:recover -w backend --"
+  }
+}

@@ -1,0 +1,107 @@
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { AdminBatchesPage } from '../features/admin/AdminBatchesPage';
+import { AdminCoursesPage } from '../features/admin/AdminCoursesPage';
+import { AdminOverviewPage } from '../features/admin/AdminOverviewPage';
+import { AdminSettingsPage } from '../features/admin/AdminSettingsPage';
+import { AdminStudentsPage } from '../features/admin/AdminStudentsPage';
+import { AdminTeachersPage } from '../features/admin/AdminTeachersPage';
+import { ChangePasswordPage } from '../features/auth/ChangePasswordPage';
+import { ProfileSettingsPage } from '../features/auth/ProfileSettingsPage';
+import { SignInPage } from '../features/auth/SignInPage';
+import { StudentCoursesPage } from '../features/student/StudentCoursesPage';
+import { StudentHomePage } from '../features/student/StudentHomePage';
+import {
+  TeacherBatchesPage,
+  TeacherCoursesPage,
+  TeacherStudentsPage,
+} from '../features/teacher/TeacherAcademicPages';
+import { TeacherDashboardPage } from '../features/teacher/TeacherDashboardPage';
+import { AdminShell } from '../layouts/AdminShell';
+import { StudentShell } from '../layouts/StudentShell';
+import { TeacherShell } from '../layouts/TeacherShell';
+import { homePathForRole, useAuth } from '../lib/auth/AuthContext';
+import { ProtectedRoute } from '../lib/auth/ProtectedRoute';
+import {
+  NotFoundPage,
+  SessionExpiredPage,
+  SignedInElsewherePage,
+  UnauthorizedPage,
+} from '../pages/errors/StatusPages';
+
+function RootRedirect() {
+  const { user, isBootstrapping } = useAuth();
+  if (isBootstrapping) return null;
+  if (!user) return <Navigate to="/sign-in" replace />;
+  if (user.mustChangePassword) return <Navigate to="/change-password" replace />;
+  return <Navigate to={homePathForRole(user.role)} replace />;
+}
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/" element={<RootRedirect />} />
+      <Route path="/sign-in" element={<SignInPage />} />
+      <Route path="/session-expired" element={<SessionExpiredPage />} />
+      <Route path="/signed-in-elsewhere" element={<SignedInElsewherePage />} />
+      <Route path="/unauthorized" element={<UnauthorizedPage />} />
+
+      <Route
+        path="/change-password"
+        element={
+          <ProtectedRoute allowDuringPasswordChange>
+            <ChangePasswordPage />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Admin Portal */}
+      <Route
+        path="/admin"
+        element={
+          <ProtectedRoute allowedRoles={['ADMIN']}>
+            <AdminShell />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<AdminOverviewPage />} />
+        <Route path="students" element={<AdminStudentsPage />} />
+        <Route path="teachers" element={<AdminTeachersPage />} />
+        <Route path="batches" element={<AdminBatchesPage />} />
+        <Route path="courses" element={<AdminCoursesPage />} />
+        <Route path="settings" element={<AdminSettingsPage />} />
+      </Route>
+
+      {/* Teacher Portal */}
+      <Route
+        path="/teacher"
+        element={
+          <ProtectedRoute allowedRoles={['TEACHER']}>
+            <TeacherShell />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<TeacherDashboardPage />} />
+        <Route path="batches" element={<TeacherBatchesPage />} />
+        <Route path="students" element={<TeacherStudentsPage />} />
+        <Route path="courses" element={<TeacherCoursesPage />} />
+        <Route path="profile" element={<ProfileSettingsPage />} />
+      </Route>
+
+      {/* Student Portal */}
+      <Route
+        path="/student"
+        element={
+          <ProtectedRoute allowedRoles={['STUDENT']}>
+            <StudentShell />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<StudentHomePage />} />
+        <Route path="courses" element={<StudentCoursesPage />} />
+        <Route path="profile" element={<ProfileSettingsPage />} />
+      </Route>
+
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>
+  );
+}
