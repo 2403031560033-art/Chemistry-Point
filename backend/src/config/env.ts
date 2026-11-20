@@ -32,6 +32,39 @@ const envSchema = z.object({
     }),
   LOGIN_IP_MAX_FAILURES: z.coerce.number().int().min(10).default(300),
   LOGIN_IP_WINDOW_SECONDS: z.coerce.number().int().min(60).default(900),
+  SUPABASE_URL: z
+    .string()
+    .optional()
+    .transform((v) => {
+      if (!v) return undefined;
+      const cleaned = v
+        .replace(/#.*$/, '')
+        .trim()
+        .replace(/^[<'"\s]+|[>'"\s/]+$/g, '');
+      return cleaned || undefined;
+    }),
+  SUPABASE_SERVICE_ROLE_KEY: z
+    .string()
+    .optional()
+    .transform((v) => {
+      if (!v) return undefined;
+      const cleaned = v
+        .replace(/#.*$/, '')
+        .trim()
+        .replace(/^[<'"\s]+|[>'"\s]+$/g, '');
+      return cleaned || undefined;
+    }),
+  SUPABASE_BUCKET_MATERIALS: z
+    .string()
+    .optional()
+    .transform((v) => {
+      if (!v) return undefined;
+      const cleaned = v
+        .replace(/#.*$/, '')
+        .trim()
+        .replace(/^[<'"\s]+|[>'"\s]+$/g, '');
+      return cleaned || undefined;
+    }),
   APP_TIMEZONE: z.string().default('Asia/Kolkata'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 });

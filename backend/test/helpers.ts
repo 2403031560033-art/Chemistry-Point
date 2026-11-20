@@ -6,6 +6,7 @@ import { createApp } from '../src/app.js';
 import type { Env } from '../src/config/env.js';
 import { createLogger } from '../src/lib/logger.js';
 import { hashPassword } from '../src/lib/password.js';
+import type { StorageProvider } from '../src/lib/supabase-storage.js';
 import { normalizeLoginId } from '../src/modules/users/users.schemas.js';
 
 export const TEST_DB_URL =
@@ -46,7 +47,10 @@ export interface TestHarness {
   resetState: () => Promise<void>;
 }
 
-export async function createTestHarness(envOverrides: Partial<Env> = {}): Promise<TestHarness> {
+export async function createTestHarness(
+  envOverrides: Partial<Env> = {},
+  storageOverride?: StorageProvider,
+): Promise<TestHarness> {
   const env = buildTestEnv(envOverrides);
   const prisma = new PrismaClient({ datasources: { db: { url: env.DATABASE_URL } } });
   const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 2 });
@@ -60,12 +64,12 @@ export async function createTestHarness(envOverrides: Partial<Env> = {}): Promis
   });
   const logger = createLogger(envOverrides.LOG_LEVEL ?? 'info', sink);
 
-  const app = createApp({ env, logger, prisma, redis });
+  const app = createApp({ env, logger, prisma, redis, storage: storageOverride });
 
   const resetState = async () => {
     logLines.length = 0;
     await redis.flushall();
-    await prisma.$executeRaw`TRUNCATE TABLE "Enrolment", "BatchTeacher", "BatchCourse", "Batch", "Course", "StudentProfile", "TeacherProfile", "Subject", "RefreshToken", "Session", "User", "AuditLog" RESTART IDENTITY CASCADE`;
+    await prisma.$executeRaw`TRUNCATE TABLE "ClassJoin", "RecordedLecture", "StudyMaterial", "ClassSession", "Enrolment", "BatchTeacher", "BatchCourse", "Batch", "Course", "StudentProfile", "TeacherProfile", "Subject", "RefreshToken", "Session", "User", "AuditLog" RESTART IDENTITY CASCADE`;
   };
 
   const cleanup = async () => {

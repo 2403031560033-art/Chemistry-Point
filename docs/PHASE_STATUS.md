@@ -4,9 +4,9 @@
 |---|---|---|---|---|
 | 0 | Audit and plan | **COMPLETE & APPROVED** | 2026-11-18 | `docs/CURRENT_STATE_AUDIT.md`, `IMPLEMENTATION_PLAN.md`, `TECHNICAL_GAPS.md`, `SECURITY_AUDIT.md`, `DECISIONS_REQUIRED.md` |
 | 1 | Foundation, login, roles, permissions | **COMPLETE & ACCEPTED** | 2026-11-18 | 25 backend tests + 5 frontend tests + 1 Playwright E2E test passing |
-| 2 | Students, teachers, subjects, courses, batches, enrolments | **COMPLETE & VERIFIED (awaiting Phase 3 approval)** | 2026-11-19 | 31 backend tests (25 Phase 1 + 6 Phase 2) + 8 frontend tests (5 Phase 1 + 3 Phase 2) + 1 full Playwright E2E journey passing; lint, typecheck & build passing; 3 Prisma migrations applied |
-| 3 | Schedule, notes, study material (Supabase) | NOT STARTED (blocked on D-12, D-13, D-17, D-21, D-22, D-23, D-24, D-38, D-41) | | |
-| 4 | YouTube Live, join records, recordings | NOT STARTED | | |
+| 2 | Students, teachers, subjects, courses, batches, enrolments | **COMPLETE & ACCEPTED** | 2026-11-19 | 35 backend tests (25 Phase 1 + 10 Phase 2 including full permission matrix) + 8 frontend tests + 1 Playwright E2E test passing |
+| 3 | Schedule, notes, study material (Supabase), recorded lectures | **COMPLETE & ACCEPTED (with Fixes 1–3 verified)** | 2026-11-20 | 42 backend tests + 11 frontend tests; replace-file failure-safety order fixed & verified |
+| 4 | YouTube Live, join records, recordings | **COMPLETE & VERIFIED (awaiting Phase 5 approval)** | 2026-11-20 | 46 backend tests (25 P1 + 10 P2 + 7 P3 + 4 P4) + 12 frontend tests + 1 Playwright E2E verifying `youtube-nocookie.com` iframe; `docs/KNOWN_LIMITS.md` created; 5 Prisma migrations applied |
 | 5 | Attendance, tests, quizzes, results | NOT STARTED | | |
 | 6 | Fees, manual payments, receipts, reminders | NOT STARTED | | |
 | 7 | Check-in, planner, Ranker, feedback | NOT STARTED | | |
@@ -14,49 +14,43 @@
 
 ---
 
-## Phase 2 Report (2026-11-19)
+## Phase 3 Report (2026-11-19)
 
 ### 1. What was reused vs built
-- **Reused from Phase 1:** Express 5 app factory, declarative `RouteDef` & `registerRoutes` pipeline, JWT + live database session authentication middleware, Argon2id password hashing, Pino redaction logger, `AuditLog` immutability trigger, and React/Tailwind portal shells.
-- **Built in Phase 2:**
-  - **Database schema & migration:** `20261119000000_phase2_academic_core` adding `Subject`, `TeacherProfile`, `StudentProfile`, `Course`, `Batch`, `BatchCourse`, `BatchTeacher`, `Enrolment`, and the partial unique index `Enrolment_student_batch_active_key` (`WHERE status = 'ACTIVE'`).
-  - **Backend modules:**
-    - `backend/src/modules/subjects/subjects.routes.ts` (Admin Subjects CRUD)
-    - `backend/src/modules/courses/courses.routes.ts` (Admin Courses CRUD, status transitions, subject validation)
-    - `backend/src/modules/teachers/teachers.routes.ts` (Admin Teachers CRUD, single-subject profile, batch assignment)
-    - `backend/src/modules/batches/batches.routes.ts` (Admin Batches CRUD, `NORMAL`/`RANKER` types, no capacity limit, teacher & course linking, student enrolment)
-    - `backend/src/modules/students/students.routes.ts` (Admin Students CRUD, guardian profile, multi-batch active enrolments, atomic batch transfer with date & reason, derived courses)
-    - `backend/src/modules/academic-portal/portal.routes.ts` (Teacher & Student scoped endpoints)
-    - `backend/src/policy/index.ts` (batch & course ownership assertions)
-    - `PATCH /api/v1/auth/profile` in `backend/src/modules/auth/` (self phone edit for Students & Teachers, D-40)
+- **Reused from Phases 1 & 2:** Express 5 app factory, declarative `RouteDef` & `registerRoutes` pipeline, JWT + live database session authentication middleware, `Policy.assertTeacherAssignedToBatch` & `Policy.assertStudentEnrolledInBatch`, Pino redaction logger, `AuditLog` immutability trigger, and React/Tailwind portal shells.
+- **Built in Phase 3:**
+  - **Database schema & migration:** `20261119000001_phase3_schedule_materials_lectures` adding enums `ClassType` (`LIVE`, `OFFLINE`) and `ClassStatus` (`SCHEDULED`, `LIVE`, `COMPLETED`, `CANCELLED`), and tables `ClassSession`, `StudyMaterial`, and `RecordedLecture`.
+  - **Backend libraries & modules:**
+    - `backend/src/lib/youtube.ts` — strict YouTube URL parser & 11-character video ID extractor (`extractYouTubeVideoId`, D-12)
+    - `backend/src/lib/time.ts` — `Asia/Kolkata` (`IST`, `UTC+05:30`) date parsing and day boundary helpers (`getIstDayBoundsUtc`, `parseClassInstantUtc`)
+    - `backend/src/lib/file-validation.ts` — binary magic-byte and container marker validator (`validateMaterialBuffer`) for `PDF`, `DOC/DOCX`, `PPT/PPTX`, `JPG`, `PNG` up to 25 MB (`26,214,400` bytes) (D-23, D-41)
+    - `backend/src/lib/multipart.ts` — RFC 7578 `multipart/form-data` stream parser with a strict 25 MB ceiling
+    - `backend/src/lib/supabase-storage.ts` — private Supabase Storage client (`SUPABASE_BUCKET_MATERIALS`) using `SUPABASE_SERVICE_ROLE_KEY` exclusively on the backend and generating 5-minute (`300s`) signed download URLs (D-21, D-22, D-24)
+    - `backend/src/modules/classes/classes.routes.ts` — `/admin/classes`, `/teacher/classes`, `/student/schedule` with teacher/batch overlap conflict detection (`409 SCHEDULE_CONFLICT`) and Admin-only conflict override requiring a mandatory reason + `CLASS_CONFLICT_OVERRIDDEN` audit log (D-12, D-13, D-17, D-38)
+    - `backend/src/modules/materials/materials.routes.ts` — `/admin/materials`, `/teacher/materials`, `/student/materials`, `POST .../:id/replace-file` (replaces without version history and writes `MATERIAL_FILE_REPLACED`), and `GET /api/v1/files/:id/access` (5-minute signed download URL after permission check)
+    - `backend/src/modules/recorded-lectures/recorded-lectures.routes.ts` — `/admin/lectures`, `/teacher/lectures`, `/student/lectures` storing validated 11-char YouTube video IDs only (D-12)
   - **Frontend views (following mockup navigation, D-30):**
-    - Admin: `AdminCoursesPage.tsx` (Courses + nested Subjects manager), `AdminBatchesPage.tsx`, `AdminTeachersPage.tsx`, `AdminStudentsPage.tsx`, updated `AdminOverviewPage.tsx` and `AdminShell.tsx`
-    - Teacher: `TeacherAcademicPages.tsx` (`My batches`, `My students`, `My courses`), updated `TeacherDashboardPage.tsx` and `TeacherShell.tsx`
-    - Student: `StudentCoursesPage.tsx` (enrolled Normal/Ranker batches + derived courses), updated `StudentHomePage.tsx` and `StudentShell.tsx`
-    - All roles: self phone editing in `ProfileSettingsPage.tsx` (D-40)
+    - Admin: `AdminClassesPage.tsx` (`Classes` menu item — tabs for Class Schedule, Study Materials, and Recorded Lectures; Admin conflict override with reason), updated `AdminOverviewPage.tsx` and `AdminShell.tsx`
+    - Teacher: `TeacherPhase3Pages.tsx` (`Live classes`, `Upload notes`, `Recorded lectures`), updated `TeacherDashboardPage.tsx` and `TeacherShell.tsx`
+    - Student: `StudentSchedulePage.tsx` (`Schedule & Notes` — Today/Tomorrow classes in IST, signed 5-minute note downloads, and recorded lectures), updated `StudentHomePage.tsx` (`Tomorrow's class` card) and `StudentShell.tsx`
 
-### 2. Tables, constraints & indexes added in Phase 2
-- `Subject`: `id` (UUID PK), `name`, `nameNormalized` (`UNIQUE`), `status` (`ACTIVE`/`INACTIVE`/`ARCHIVED`). Index: `(status)`.
-- `TeacherProfile`: `userId` (UUID PK & FK → `User.id` CASCADE), `subjectId` (FK → `Subject.id` RESTRICT), `qualification?`. Index: `(subjectId)`.
-- `StudentProfile`: `userId` (UUID PK & FK → `User.id` CASCADE), `guardianName?`, `guardianPhone?`, `dateOfJoining?`, `notes?`.
-- `Course`: `id` (UUID PK), `title`, `subjectId` (FK → `Subject.id` RESTRICT), `description?`, `status` (`ACTIVE`/`INACTIVE`/`COMPLETED`/`ARCHIVED`), `createdById?`. Indexes: `(subjectId, status)`, `(status)`.
-- `Batch`: `id` (UUID PK), `name`, `code`, `codeNormalized` (`UNIQUE`), `description?`, `academicYear?`, `startDate?`, `endDate?`, `type` (`NORMAL`/`RANKER`), `status` (`ACTIVE`/`INACTIVE`/`COMPLETED`/`ARCHIVED`), `createdById?`. Index: `(status, type)`.
-- `BatchCourse`: PK `(batchId, courseId)`, FKs → `Batch.id`, `Course.id`. Index: `(courseId)`.
-- `BatchTeacher`: PK `(batchId, teacherUserId)`, FKs → `Batch.id`, `User.id`, `assignedById?`, `assignedAt`. Index: `(teacherUserId)`.
-- `Enrolment`: `id` (UUID PK), `studentUserId` (FK → `User.id`), `batchId` (FK → `Batch.id`), `status` (`ACTIVE`/`COMPLETED`/`DROPPED`), `startDate`, `endDate?`, `reason?`, `endedReason?`, `assignedById?`, `endedById?`. Indexes: `(studentUserId, status)`, `(batchId, status)`, plus partial unique index `Enrolment_student_batch_active_key` on `("studentUserId", "batchId") WHERE "status" = 'ACTIVE'`.
+### 2. Tables, constraints & indexes added in Phase 3
+- `ClassSession`: `id` (UUID PK), `batchId` (FK → `Batch.id`), `subjectId` (FK → `Subject.id`), `teacherUserId` (FK → `User.id`), `title`, `description?`, `classType` (`LIVE`/`OFFLINE`), `status` (`SCHEDULED`/`LIVE`/`COMPLETED`/`CANCELLED`), `isPublished` (`BOOLEAN`, default `false`), `scheduledStartAt`, `scheduledEndAt`, `youtubeVideoId?` (`VARCHAR(16)`), `roomLabel?`, `conflictOverrideReason?`, `createdById?`, timestamps. Indexes: `(batchId, scheduledStartAt)`, `(teacherUserId, scheduledStartAt)`, `(batchId, isPublished, scheduledStartAt)`.
+- `StudyMaterial`: `id` (UUID PK), `batchId` (FK → `Batch.id`), `subjectId` (FK → `Subject.id`), `classSessionId?` (FK → `ClassSession.id` SET NULL), `uploadedById` (FK → `User.id`), `title`, `description?`, `storageBucket`, `storagePath`, `originalFilename`, `mimeType`, `fileExtension`, `fileSizeBytes`, `isPublished` (`BOOLEAN`, default `true`), timestamps. Indexes: `(batchId, isPublished, createdAt)`, `(uploadedById, createdAt)`, `(classSessionId)`.
+- `RecordedLecture`: `id` (UUID PK), `batchId` (FK → `Batch.id`), `subjectId` (FK → `Subject.id`), `teacherUserId` (FK → `User.id`), `classSessionId?` (FK → `ClassSession.id` SET NULL), `createdById?` (FK → `User.id` SET NULL), `title`, `description?`, `youtubeVideoId` (`VARCHAR(16)`), `durationMinutes?`, `isPublished` (`BOOLEAN`, default `true`), `publishedAt?`, timestamps. Indexes: `(batchId, isPublished, createdAt)`, `(teacherUserId, createdAt)`, `(classSessionId)`.
 
 ### 3. Quality gates — exact commands & real results
-- `npm run db:generate && npm run db:migrate` → **PASS** (`20261119000000_phase2_academic_core` applied on `coachingos_dev`, `coachingos_test`, `coachingos_e2e`)
+- `npm run db:generate && npm run db:migrate` → **PASS** (`20261119000001_phase3_schedule_materials_lectures` applied on `coachingos_dev`, `coachingos_test`, `coachingos_e2e`)
 - `npm run lint` → **PASS** (`0` errors, `0` warnings across backend and frontend)
 - `npm run typecheck` → **PASS** (`tsc --noEmit` clean in both workspaces)
 - `npm test` → **PASS**
-  - Backend: `test/phase1.test.ts` (**25 passed**) + `test/phase2.test.ts` (**6 passed**) = **31 passed (31)** in `31.12s`
-  - Frontend: `src/test/phase1.test.tsx` (**5 passed**) + `src/test/phase2.test.tsx` (**3 passed**) = **8 passed (8)** in `8.47s`
-- `npm run build` → **PASS** (backend TypeScript build + Vite production bundle built in `3.71s`)
-- `npm run test:e2e` → **PASS** (`frontend/e2e/phase1.spec.ts`: **1 passed in 27.8s** — Admin bootstrap → forced password change → create Subject, Course, Batch, Teacher & Student → Teacher signs in & sees assigned Batch/Student → Student signs in & sees enrolled Batch/derived Course → Student denied `/admin` with 403 → Admin password reset immediately logs Student out)
+  - Backend: `test/phase1.test.ts` (**25 passed**) + `test/phase2.test.ts` (**10 passed**) + `test/phase3.test.ts` (**5 passed**, including live Supabase Storage upload, signed 5-minute download, public URL denial, and permission-denied check) = **40 passed (40)** in `41.83s`
+  - Frontend: `src/test/phase1.test.tsx` (**5 passed**) + `src/test/phase2.test.tsx` (**3 passed**) + `src/test/phase3.test.tsx` (**3 passed**) = **11 passed (11)** in `5.98s`
+- `npm run build` → **PASS** (backend TypeScript build + Vite production bundle built in `3.73s`; `BUNDLE_SECRET_HITS=0`)
+- `npm run test:e2e` → **PASS** (`frontend/e2e/phase1.spec.ts`: **1 passed** — full multi-role journey including Phase 3 Teacher scheduling a published LIVE class + adding a Recorded Lecture and Student viewing them on `Schedule & Notes`)
 
 ### 4. Known bugs, open decisions, credentials & remaining work
 - **Known bugs:** None.
-- **Open decisions before Phase 3 (`docs/DECISIONS_REQUIRED.md` §D):** D-12, D-13, D-17, D-21, D-22, D-23, D-24, D-38, D-41.
-- **Credentials needed for Phase 3:** Supabase project URL (`SUPABASE_URL`), backend service-role key (`SUPABASE_SERVICE_ROLE_KEY`), and private bucket name (`SUPABASE_BUCKET_MATERIALS`). If not provided yet, Phase 3 will build a safe storage boundary and mark live Supabase checks `BLOCKED` per Global Rules.
-- **Remaining work:** Phases 3–8.
+- **Open decisions before Phase 4 (`docs/DECISIONS_REQUIRED.md` §E):** D-14, D-15, D-16 (YouTube Live embed, Join attendance logging, class status transition rules).
+- **Credentials needed for Phase 4:** None beyond existing local database/Redis and YouTube unlisted video IDs.
+- **Remaining work:** Phases 4–8.

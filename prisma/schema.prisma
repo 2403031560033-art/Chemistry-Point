@@ -77,6 +77,20 @@ enum EnrolmentStatus {
   DROPPED
 }
 
+/// D-17: Class types in Phase 3: LIVE (has a YouTube link) and OFFLINE (physical classroom, no link).
+enum ClassType {
+  LIVE
+  OFFLINE
+}
+
+/// PRD Mod D & Phase 3/4: Class statuses.
+enum ClassStatus {
+  SCHEDULED
+  LIVE
+  COMPLETED
+  CANCELLED
+}
+
 model User {
   id                 String     @id @default(uuid()) @db.Uuid
   role               Role
@@ -105,6 +119,10 @@ model User {
   teacherProfile TeacherProfile?
   batchTeachers  BatchTeacher[]
   enrolments     Enrolment[]
+  taughtClasses  ClassSession[]    @relation("ClassTeacher")
+  uploadedNotes  StudyMaterial[]   @relation("MaterialUploader")
+  addedLectures  RecordedLecture[] @relation("LectureUploader")
+  classJoins     ClassJoin[]       @relation("StudentClassJoins")
 
   @@index([role, status])
 }
@@ -217,8 +235,11 @@ model Course {
   createdAt   DateTime     @default(now()) @db.Timestamptz(3)
   updatedAt   DateTime     @updatedAt @db.Timestamptz(3)
 
-  subject      Subject       @relation(fields: [subjectId], references: [id], onDelete: Restrict)
-  batchCourses BatchCourse[]
+  subject          Subject           @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  batchCourses     BatchCourse[]
+  classes          ClassSession[]
+  studyMaterials   StudyMaterial[]
+  recordedLectures RecordedLecture[]
 
   @@index([subjectId, status])
   @@index([status])
@@ -240,9 +261,12 @@ model Batch {
   createdAt        DateTime    @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime    @updatedAt @db.Timestamptz(3)
 
-  batchCourses  BatchCourse[]
-  batchTeachers BatchTeacher[]
-  enrolments    Enrolment[]
+  batchCourses     BatchCourse[]
+  batchTeachers    BatchTeacher[]
+  enrolments       Enrolment[]
+  classes          ClassSession[]
+  studyMaterials   StudyMaterial[]
+  recordedLectures RecordedLecture[]
 
   @@index([status, type])
 }
@@ -296,3 +320,114 @@ model Enrolment {
   @@index([studentUserId, status])
   @@index([batchId, status])
 }
+
+/// Phase 3: Class schedule (D-13 draft/published, D-17 LIVE/OFFLINE, D-38 conflict detection & Admin override).
+/// For LIVE classes, stores only the extracted 11-character YouTube video ID, never the raw URL (D-12).
+model ClassSession {
+  id                     String      @id @default(uuid()) @db.Uuid
+  title                  String      @db.VarChar(160)
+  description            String?     @db.VarChar(1000)
+  batchId                String      @db.Uuid
+  courseId               String      @db.Uuid
+  teacherUserId          String      @db.Uuid
+  classType              ClassType
+  status                 ClassStatus @default(SCHEDULED)
+  isPublished            Boolean     @default(false)
+  scheduledStart         DateTime    @db.Timestamptz(3)
+  scheduledEnd           DateTime    @db.Timestamptz(3)
+  youtubeVideoId         String?     @db.VarChar(16)
+  conflictOverrideReason String?     @db.VarChar(500)
+  liveStartedAt          DateTime?   @db.Timestamptz(3)
+  liveEndedAt            DateTime?   @db.Timestamptz(3)
+  statusChangeReason     String?     @db.VarChar(500)
+  createdById            String?     @db.Uuid
+  createdAt              DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt              DateTime    @updatedAt @db.Timestamptz(3)
+
+  batch            Batch             @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  course           Course            @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  teacher          User              @relation("ClassTeacher", fields: [teacherUserId], references: [id], onDelete: Restrict)
+  studyMaterials   StudyMaterial[]
+  recordedLectures RecordedLecture[]
+  joins            ClassJoin[]
+
+  @@index([batchId, scheduledStart])
+  @@index([teacherUserId, scheduledStart])
+  @@index([batchId, isPublished, scheduledStart])
+}
+
+/// Phase 4: Student live class join evidence (D-15).
+/// Unique by (classId, studentUserId); keeps the FIRST joinedAt timestamp.
+/// Works only while ClassSession.status = LIVE and classType = LIVE. Does NOT mark attendance (Phase 5).
+model ClassJoin {
+  id            String   @id @default(uuid()) @db.Uuid
+  classId       String   @db.Uuid
+  studentUserId String   @db.Uuid
+  joinedAt      DateTime @default(now()) @db.Timestamptz(3)
+  ip            String?  @db.VarChar(64)
+  userAgent     String?  @db.VarChar(400)
+
+  class   ClassSession @relation(fields: [classId], references: [id], onDelete: Cascade)
+  student User         @relation("StudentClassJoins", fields: [studentUserId], references: [id], onDelete: Cascade)
+
+  @@unique([classId, studentUserId])
+  @@index([classId, joinedAt])
+  @@index([studentUserId, joinedAt])
+}
+
+/// Phase 3: Notes and study materials stored in a PRIVATE Supabase bucket (D-21 to D-24, D-41).
+/// Postgres stores only the bucket, object path, original name, MIME type and size.
+model StudyMaterial {
+  id           String   @id @default(uuid()) @db.Uuid
+  title        String   @db.VarChar(160)
+  description  String?  @db.VarChar(1000)
+  batchId      String   @db.Uuid
+  courseId     String   @db.Uuid
+  classId      String?  @db.Uuid
+  uploadedById String   @db.Uuid
+  isPublished  Boolean  @default(true)
+  bucket       String   @db.VarChar(120)
+  storagePath  String   @unique @db.VarChar(300)
+  originalName String   @db.VarChar(255)
+  mimeType     String   @db.VarChar(120)
+  sizeBytes    Int
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  batch      Batch         @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  course     Course        @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  class      ClassSession? @relation(fields: [classId], references: [id], onDelete: SetNull)
+  uploadedBy User          @relation("MaterialUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@index([batchId, isPublished, createdAt])
+  @@index([courseId])
+  @@index([classId])
+}
+
+/// Phase 3: Recorded lecture records holding an extracted 11-character YouTube video ID (D-12).
+/// Can be linked to a live class or created standalone. The embedded player is built in Phase 4.
+model RecordedLecture {
+  id              String    @id @default(uuid()) @db.Uuid
+  title           String    @db.VarChar(160)
+  description     String?   @db.VarChar(1000)
+  batchId         String    @db.Uuid
+  courseId        String    @db.Uuid
+  classId         String?   @db.Uuid
+  uploadedById    String    @db.Uuid
+  youtubeVideoId  String    @db.VarChar(16)
+  durationMinutes Int?
+  isPublished     Boolean   @default(true)
+  publishedAt     DateTime? @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
+
+  batch      Batch         @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  course     Course        @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  class      ClassSession? @relation(fields: [classId], references: [id], onDelete: SetNull)
+  uploadedBy User          @relation("LectureUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@index([batchId, isPublished, createdAt])
+  @@index([courseId])
+  @@index([classId])
+}
+

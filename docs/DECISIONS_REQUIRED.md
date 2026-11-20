@@ -55,6 +55,26 @@ Superseded by these decisions: the PRD's account activation invitation (Mod A), 
 | **D-40** | **DECIDED.** Students and teachers can change their own **password and phone**. Name, ID, subject and batches can **only be changed by Admin**. |
 | **D-06** | **DECIDED.** The batch-based permission tests moved out of Phase 1 belong in Phase 2: teacher on an unassigned batch, student on another student's batch, teacher viewing a student not in their batches, and similar. |
 
+### Decided 2026-11-19 (Phase 3 decisions)
+| ID | Decision |
+|---|---|
+| **D-12** | **DECIDED.** Recorded lectures are **YouTube unlisted links**, like live classes. A teacher (or Admin) can add a recorded lecture after a live class or separately. **Store the 11-character video ID only**; validate that it is a YouTube link (`youtube.com` or `youtu.be`). Reject anything else. The embed player is built in Phase 4. |
+| **D-13** | **DECIDED.** Classes have a **draft (`isPublished = false`) and a published (`isPublished = true`) state**. Students see **only published classes** of their active batches. |
+| **D-17** | **DECIDED (class types for Phase 3).** Class types: **LIVE** (has a YouTube link) and **OFFLINE** (physical classroom, no link). Both have attendance later (Phase 5). |
+| **D-21** | **DECIDED.** The **backend receives the file and validates it** (file type by real content / magic bytes, not the browser's label) before uploading to Supabase Storage. |
+| **D-22** | **DECIDED (Phase 3 materials bucket).** One **PRIVATE Supabase bucket** named by `SUPABASE_BUCKET_MATERIALS`. The service-role key stays on the backend only. Postgres stores only the path and file details. |
+| **D-23** | **DECIDED.** Allowed file types: **PDF, DOC/DOCX, PPT/PPTX, JPG, PNG**. Maximum size: **25 MB**. Students download only through a **signed link created by the backend after a permission check, valid for 5 minutes (300 seconds)**. |
+| **D-24** | **DECIDED.** **No malware scanning in V1.** |
+| **D-41** | **DECIDED.** **No version history in V1**: uploading a new file on an existing study material replaces the old one in Supabase + Postgres and is **audit-logged**. |
+| **D-38** | **DECIDED.** Scheduling conflicts for a teacher or a batch are **blocked**. **Only Admin can override**, and must give a **reason**; the override is **audit-logged**. Teachers cannot override. |
+
+### Phase 4 Decisions (Recorded 2026-11-20)
+| ID | Decision |
+|---|---|
+| **D-14** | **DECIDED (Player).** Embed only through `youtube-nocookie.com` built from the stored 11-character video ID, **autoplay off** (`autoplay=0`). Show the player only to students of that batch with an **ACTIVE** enrolment, only for **published** classes, and only while the class status is `LIVE` or after the teacher has published the recording. Never show the raw YouTube link anywhere else. |
+| **D-15** | **DECIDED (Join).** A student presses **"Join class"** and the backend saves **one join record per student per class** (`ClassJoin`, unique by `(classId, studentUserId)`; keeps the **FIRST** join time, repeat clicks do not create duplicates). The Join endpoint/button works **only while the class status is `LIVE`**. `OFFLINE` classes have no Join. Join records are evidence for Phase 5; they do not mark attendance. |
+| **D-16** | **DECIDED (Class status for Phase 4).** Allowed transitions: `SCHEDULED → LIVE → COMPLETED`, or `SCHEDULED/LIVE → CANCELLED`. **No going backwards.** Only the assigned teacher or Admin can change status. Nothing changes automatically. Admin can end a class a teacher forgot to end, with a **mandatory reason that is audit-logged**. A class is shown as live **only if its status is `LIVE`**. *(Join → attendance pre-fill rules remain for Phase 5.)* |
+
 
 ---
 
@@ -99,18 +119,18 @@ Superseded by these decisions: the PRD's account activation invitation (Mod A), 
 
 | ID | Question | Blocks |
 |---|---|---|
-| D-12 | **Non-live recorded lectures**: PRD Mod F allows video file uploads, but Final Decisions says no video files are stored (the teacher mockup has "Upload lecture"). Are standalone recorded lectures **YouTube unlisted links**, or removed from V1? | 3 |
-| D-13 | Do classes have a **publish state** (draft vs published)? The phase prompts assume one; the PRD schema has none | 3 |
-| D-14 | **Join window**: how early before the start, and how late after the end, may a student press "Join class"? | 4 |
-| D-15 | **Repeat joins**: one record per student per class (first join), or one per press, deduplicated within N minutes? | 4 |
-| D-16 | **Join → attendance pre-fill**: joined = PRESENT? A LATE threshold? Not joined = ABSENT or blank? How is attendance taken for OFFLINE classes? | 5 |
-| D-17 | **YouTube operations**: who creates the stream (teacher or admin)? Do teachers get Manager access to the client's channel? Is live streaming enabled on the channel? What do class types OFFLINE / RECORDED / REVISION and "meeting mode" mean now? | 3, 4 |
-| D-21 | **Upload path**: through the backend (content checked, then sent to Supabase), or a direct browser upload via a signed URL? Eng. suggestion: through the backend | 3 |
-| D-22 | **Receipts and buckets**: are receipts stored PDFs in a bucket, or rendered on demand from the ledger? Which buckets (materials, receipts, profile images, thumbnails)? | 3, 6 |
-| D-23 | **File limits**: max size per type, allowed types (PDF, PPT/PPTX, DOC/DOCX, JPG/PNG; can Admin add formats?), signed-link lifetime | 3 |
-| D-24 | **Malware scanning**: Supabase has none. Accept no scan in V1 (documented risk), or add a paid scanner? | 3 |
-| D-38 | Can **Admin save a clashing class** (audited override, as the PRD says) while teachers cannot? | 3 |
-| D-41 | Notes **version tracking**: do students see old versions or only the latest? Is "processing status" needed without video? | 3 |
+| ~~D-12~~ | ~~Non-live recorded lectures~~: **DECIDED** above (YouTube unlisted links; store video ID only; validate `youtube.com`/`youtu.be`; embed built in Phase 4) | none |
+| ~~D-13~~ | ~~Class publish state~~: **DECIDED** above (`isPublished`: draft vs published; students see only published classes of their active batches) | none |
+| ~~D-14~~ | ~~Join window / Player~~: **DECIDED** above (`youtube-nocookie.com` embed from stored ID, autoplay off; active enrolment + published + `LIVE` or published recording only; never show raw link elsewhere) | none |
+| ~~D-15~~ | ~~Repeat joins~~: **DECIDED** above (one `ClassJoin` record per student per class, unique by `(classId, studentUserId)`, keeps FIRST join time; works only while class status is `LIVE`; no Join for `OFFLINE`) | none |
+| D-16 | **Class status (Phase 4 DECIDED above)**; **Join → attendance pre-fill (Phase 5)**: joined = PRESENT? A LATE threshold? Not joined = ABSENT or blank? How is attendance taken for OFFLINE classes? | 5 |
+| ~~D-17~~ | ~~Class types~~: **DECIDED** above (`LIVE` and `OFFLINE`). *(YouTube channel live-streaming verification remains a Phase 4 operational check.)* | 4 (ops) |
+| ~~D-21~~ | ~~Upload path~~: **DECIDED** above (backend receives file, validates real content, uploads to private Supabase bucket) | none |
+| ~~D-22~~ | ~~Materials bucket~~: **DECIDED** above (`SUPABASE_BUCKET_MATERIALS`, private). *(Receipts storage vs on-demand print remains for Phase 6.)* | 6 (receipts) |
+| ~~D-23~~ | ~~File limits~~: **DECIDED** above (PDF, DOC/DOCX, PPT/PPTX, JPG, PNG; max 25 MB; signed link valid for 5 minutes) | none |
+| ~~D-24~~ | ~~Malware scanning~~: **DECIDED** above (no malware scanning in V1) | none |
+| ~~D-38~~ | ~~Conflict override~~: **DECIDED** above (teacher/batch overlaps blocked; only Admin can override with mandatory reason, audited) | none |
+| ~~D-41~~ | ~~Version tracking~~: **DECIDED** above (no version history in V1; replacing a file overwrites old object and is audit-logged) | none |
 
 ## E. Assessments (Phase 5)
 

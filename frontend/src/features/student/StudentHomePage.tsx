@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { apiRequest } from '../../lib/api/client';
-import type { BatchDto, CourseDto } from '../../lib/api/types';
+import type {
+  BatchDto,
+  ClassSessionDto,
+  CourseDto,
+} from '../../lib/api/types';
+import { formatIstSchedule } from '../admin/AdminClassesPage';
 
-/**
- * Matches the Student mobile-first mockup (`coachingos_student_mockup.png`) with the Global Rules brown/beige palette.
- * Shows real enrolled batches and courses from `/api/v1/student/batches` and `/api/v1/student/courses`.
- */
 export function StudentHomePage() {
   const batchesQuery = useQuery({
     queryKey: ['student', 'batches'],
@@ -24,6 +25,17 @@ export function StudentHomePage() {
     },
   });
 
+  const tomorrowQuery = useQuery({
+    queryKey: ['student', 'schedule', 'tomorrow'],
+    queryFn: async () => {
+      const { data } = await apiRequest<ClassSessionDto[]>('/student/schedule?day=tomorrow');
+      return data;
+    },
+    refetchInterval: 45_000,
+  });
+
+  const tomorrowClasses = tomorrowQuery.data ?? [];
+
   return (
     <div className="space-y-5">
       <section className="rounded-2xl bg-brand-blue-pale p-6">
@@ -34,12 +46,48 @@ export function StudentHomePage() {
       </section>
 
       <section className="rounded-2xl border border-brand-border bg-brand-surface p-5 shadow-sm">
-        <h2 className="text-base font-bold text-brand-text">Tomorrow&apos;s class</h2>
-        <p className="text-xs text-brand-muted">Published schedule for your enrolled batch</p>
-        <p className="mt-4 text-sm font-semibold text-brand-muted">No upcoming class found.</p>
-        <div className="mt-3 rounded-xl bg-brand-blue-pale px-4 py-2.5 text-xs font-medium text-brand-text">
-          Your next class will appear here when scheduled.
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-base font-bold text-brand-text">Tomorrow&apos;s class</h2>
+            <p className="text-xs text-brand-muted">Next scheduled session (IST)</p>
+          </div>
+          <Link to="/student/schedule" className="text-xs font-bold text-brand-brown underline">
+            View schedule & notes
+          </Link>
         </div>
+
+        {tomorrowQuery.isLoading ? (
+          <p className="mt-4 text-sm text-brand-muted">Checking tomorrow&apos;s schedule…</p>
+        ) : tomorrowClasses.length === 0 ? (
+          <>
+            <p className="mt-4 text-sm font-semibold text-brand-muted">No upcoming class found.</p>
+            <div className="mt-3 rounded-xl bg-brand-blue-pale px-4 py-2.5 text-xs font-medium text-brand-text">
+              Your next class will appear here when scheduled.
+            </div>
+          </>
+        ) : (
+          <div className="mt-3 space-y-2.5">
+            {tomorrowClasses.map((c) => (
+              <div
+                key={c.id}
+                className="rounded-xl border border-brand-border bg-brand-blue-pale/70 p-3.5 text-xs"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-bold text-brand-brown">{c.title}</span>
+                  <span className="rounded-full bg-white px-2.5 py-0.5 font-bold text-brand-text">
+                    {c.classType}
+                  </span>
+                </div>
+                <p className="mt-1 font-semibold text-brand-text">
+                  {formatIstSchedule(c.scheduledStart)} ({c.durationMinutes} min)
+                </p>
+                <p className="mt-0.5 text-brand-muted">
+                  {c.batch.name} ({c.batch.code}) • {c.course.title} • {c.teacher.name}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="rounded-2xl border border-brand-border bg-brand-surface p-5 shadow-sm">

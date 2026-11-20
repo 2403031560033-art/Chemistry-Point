@@ -5,6 +5,173 @@ export type CourseStatus = 'ACTIVE' | 'INACTIVE' | 'COMPLETED' | 'ARCHIVED';
 export type BatchStatus = 'ACTIVE' | 'INACTIVE' | 'COMPLETED' | 'ARCHIVED';
 export type BatchType = 'NORMAL' | 'RANKER';
 export type EnrolmentStatus = 'ACTIVE' | 'COMPLETED' | 'DROPPED';
+export type ClassType = 'LIVE' | 'OFFLINE';
+export type ClassStatus = 'SCHEDULED' | 'LIVE' | 'COMPLETED' | 'CANCELLED';
+
+export interface ClassSessionDto {
+  id: string;
+  title: string;
+  description: string | null;
+  batchId: string;
+  courseId: string;
+  teacherUserId: string;
+  classType: ClassType;
+  status: ClassStatus;
+  isPublished: boolean;
+  scheduledStart: string;
+  scheduledEnd: string;
+  durationMinutes: number;
+  youtubeVideoId: string | null;
+  youtubeUrl: string | null;
+  embedUrl?: string | null;
+  canJoin?: boolean;
+  conflictOverrideReason: string | null;
+  liveStartedAt?: string | null;
+  liveEndedAt?: string | null;
+  statusChangeReason?: string | null;
+  batch: {
+    id: string;
+    name: string;
+    code: string;
+    type: BatchType;
+    status: BatchStatus;
+  };
+  course: {
+    id: string;
+    title: string;
+    status: CourseStatus;
+    subject: { id: string; name: string };
+  };
+  teacher: {
+    id: string;
+    loginId: string;
+    name: string;
+    subject: { id: string; name: string } | null;
+  };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StudyMaterialDto {
+  id: string;
+  title: string;
+  description: string | null;
+  batchId: string;
+  courseId: string;
+  classId: string | null;
+  isPublished: boolean;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+  batch: {
+    id: string;
+    name: string;
+    code: string;
+    type: BatchType;
+    status: BatchStatus;
+  };
+  course: {
+    id: string;
+    title: string;
+    status: CourseStatus;
+    subject: { id: string; name: string };
+  };
+  class: {
+    id: string;
+    title: string;
+    scheduledStart: string;
+    classType: ClassType;
+  } | null;
+  uploadedBy: {
+    id: string;
+    loginId: string;
+    name: string;
+    role: Role;
+  };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SignedFileAccessDto {
+  signedUrl: string;
+  expiresInSeconds: number;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+}
+
+export interface RecordedLectureDto {
+  id: string;
+  title: string;
+  description: string | null;
+  batchId: string;
+  courseId: string;
+  classId: string | null;
+  youtubeVideoId: string;
+  youtubeUrl: string | null;
+  embedUrl?: string;
+  durationMinutes: number | null;
+  isPublished: boolean;
+  publishedAt: string | null;
+  batch: {
+    id: string;
+    name: string;
+    code: string;
+    type: BatchType;
+    status: BatchStatus;
+  };
+  course: {
+    id: string;
+    title: string;
+    status: CourseStatus;
+    subject: { id: string; name: string };
+  };
+  class: {
+    id: string;
+    title: string;
+    scheduledStart: string;
+    classType: ClassType;
+  } | null;
+  uploadedBy: {
+    id: string;
+    loginId: string;
+    name: string;
+    role: Role;
+  };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ClassJoinResponseDto {
+  join: {
+    id: string;
+    classId: string;
+    studentUserId: string;
+    joinedAt: string;
+    alreadyJoined: boolean;
+  };
+  player: {
+    classId: string;
+    title: string;
+    classType: ClassType;
+    status: ClassStatus;
+    embedUrl: string;
+  };
+}
+
+export interface ClassJoinsListDto {
+  classId: string;
+  title: string;
+  status: ClassStatus;
+  totalJoins: number;
+  joins: Array<{
+    id: string;
+    studentUserId: string;
+    loginId: string;
+    name: string;
+    joinedAt: string;
+  }>;
+}
 
 export interface SubjectDto {
   id: string;

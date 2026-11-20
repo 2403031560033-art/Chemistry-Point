@@ -96,12 +96,13 @@ export async function apiRequest<T>(
   path: string,
   opts: RequestOptions = {},
 ): Promise<{ data: T; meta: Record<string, unknown>; message: string }> {
+  const isFormData = typeof FormData !== 'undefined' && opts.body instanceof FormData;
   const doFetch = async (token: string | null) => {
     const headers: Record<string, string> = {
       Accept: 'application/json',
       [CSRF_HEADER]: CSRF_HEADER_VALUE,
     };
-    if (opts.body !== undefined) {
+    if (opts.body !== undefined && !isFormData) {
       headers['Content-Type'] = 'application/json';
     }
     if (token) {
@@ -111,7 +112,12 @@ export async function apiRequest<T>(
       method: opts.method ?? 'GET',
       credentials: 'include',
       headers,
-      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      body:
+        opts.body !== undefined
+          ? isFormData
+            ? (opts.body as FormData)
+            : JSON.stringify(opts.body)
+          : undefined,
     });
   };
 

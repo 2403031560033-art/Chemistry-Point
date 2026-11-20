@@ -3,11 +3,12 @@ import { useAuth } from '../lib/auth/AuthContext';
 
 /**
  * Student mobile-first shell (`coachingos_student_mockup.png`) with bottom navigation.
- * Only working Phase 1 pages appear in navigation (Home & Profile; D-30).
+ * Working Phase 1–3 pages appear in navigation (Home, Courses, Schedule & Notes, Profile; D-30).
  */
 const STUDENT_NAV = [
   { label: 'Home', to: '/student', end: true },
   { label: 'Courses', to: '/student/courses', end: false },
+  { label: 'Schedule & Notes', to: '/student/schedule', end: false },
   { label: 'Profile', to: '/student/profile', end: false },
 ];
 

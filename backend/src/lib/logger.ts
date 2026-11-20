@@ -7,6 +7,7 @@ import pino, { type DestinationStream, type Logger } from 'pino';
 export const REDACT_PATHS = [
   'req.headers.authorization',
   'req.headers.cookie',
+  'req.headers.apikey',
   'res.headers["set-cookie"]',
   '*.password',
   '*.currentPassword',
@@ -16,6 +17,8 @@ export const REDACT_PATHS = [
   '*.accessToken',
   '*.refreshToken',
   '*.token',
+  '*.serviceRoleKey',
+  '*.SUPABASE_SERVICE_ROLE_KEY',
 ];
 
 export function createLogger(level: string, destination?: DestinationStream): Logger {

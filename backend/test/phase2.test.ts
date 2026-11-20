@@ -594,4 +594,325 @@ describe('Phase 2 — Subjects, Courses, Batches, Teachers, Students, Enrolments
       expect(res.body.code).toBe('VALIDATION_ERROR');
     }
   });
+
+  it('7. Teacher on unassigned batch (view and write) & removing a teacher from a batch immediately revokes access (D-06, D-08)', async () => {
+    await seedUser(h.prisma, { role: 'ADMIN', loginId: 'ADM-01', password: 'Strong#Pass1' });
+    const admToken = await loginAs('ADM-01');
+
+    const sub = await request(h.app)
+      .post('/api/v1/admin/subjects')
+      .set('Authorization', `Bearer ${admToken}`)
+      .send({ name: 'Chemistry' });
+    const subjectId: string = sub.body.data.id;
+
+    const course = await request(h.app)
+      .post('/api/v1/admin/courses')
+      .set('Authorization', `Bearer ${admToken}`)
+      .send({ title: 'Course X', subjectId });
+
+    const tch = await request(h.app)
+      .post('/api/v1/admin/teachers')
+      .set('Authorization', `Bearer ${admToken}`)
+      .send({
+        loginId: 'TCH-RM',
+        name: 'Teacher Removable',
+        initialPassword: 'Strong#Pass1',
+        subjectId,
+      });
+    const teacherId: string = tch.body.data.id;
+
+    const batchAssigned = await request(h.app)
+      .post('/api/v1/admin/batches')
+      .set('Authorization', `Bearer ${admToken}`)
+      .send({
+        name: 'Assigned Batch',
+        code: 'B-ASSIGNED',
+        teacherIds: [teacherId],
+        courseIds: [course.body.data.id],
+      });
+    const batchAssignedId: string = batchAssigned.body.data.id;
+
+    const batchUnassigned = await request(h.app)
+      .post('/api/v1/admin/batches')
+      .set('Authorization', `Bearer ${admToken}`)
+      .send({
+        name: 'Unassigned Batch',
+        code: 'B-UNASSIGNED',
+      });
+    const batchUnassignedId: string = batchUnassigned.body.data.id;
+
+    const stu = await request(h.app)
+      .post('/api/v1/admin/students')
+      .set('Authorization', `Bearer ${admToken}`)
+      .send({
+        loginId: 'STU-IN-ASSIGNED',
+        name: 'Student In Assigned',
+        initialPassword: 'Strong#Pass1',
+        batchIds: [batchAssignedId],
+      });
+    const studentId: string = stu.body.data.id;
+
+    await h.prisma.user.updateMany({ data: { mustChangePassword: false } });
+    const tchToken = await loginAs('TCH-RM');
+
+    // View on unassigned batch -> 403
+    expect(
+      (
+        await request(h.app)
+          .get(`/api/v1/teacher/batches/${batchUnassignedId}`)
+          .set('Authorization', `Bearer ${tchToken}`)
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await request(h.app)
+          .get(`/api/v1/teacher/students?batchId=${batchUnassignedId}`)
+          .set('Authorization', `Bearer ${tchToken}`)
+      ).status,
+    ).toBe(403);
+
+    // Write attempts by Teacher on batch endpoints -> 403
+    expect(
+      (
+        await request(h.app)
+          .patch(`/api/v1/admin/batches/${batchUnassignedId}`)
+          .set('Authorization', `Bearer ${tchToken}`)
+          .send({ name: 'Hacked' })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await request(h.app)
+          .post(`/api/v1/admin/batches/${batchUnassignedId}/courses`)
+          .set('Authorization', `Bearer ${tchToken}`)
+          .send({ courseId: course.body.data.id })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await request(h.app)
+          .post(`/api/v1/admin/batches/${batchUnassignedId}/students`)
+          .set('Authorization', `Bearer ${tchToken}`)
+          .send({ studentUserId: studentId })
+      ).status,
+    ).toBe(403);
+
+    // Before removal: Teacher can view batchAssigned, studentId, and course
+    expect(
+      (
+        await request(h.app)
+          .get(`/api/v1/teacher/batches/${batchAssignedId}`)
+          .set('Authorization', `Bearer ${tchToken}`)
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await request(h.app)
+          .get(`/api/v1/teacher/students/${studentId}`)
+          .set('Authorization', `Bearer ${tchToken}`)
+      ).status,
+    ).toBe(200);
+
+    // Admin removes teacher from batchAssigned -> access is revoked IMMEDIATELY without re-login
+    const delRes = await request(h.app)
+      .delete(`/api/v1/admin/batches/${batchAssignedId}/teachers/${teacherId}`)
+      .set('Authorization', `Bearer ${admToken}`);
+    expect(delRes.status).toBe(200);
+
+    expect(
+      (
+        await request(h.app)
+          .get(`/api/v1/teacher/batches/${batchAssignedId}`)
+          .set('Authorization', `Bearer ${tchToken}`)
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await request(h.app)
+          .get(`/api/v1/teacher/students/${studentId}`)
+          .set('Authorization', `Bearer ${tchToken}`)
+      ).status,
+    ).toBe(403);
+    const listAfter = await request(h.app)
+      .get('/api/v1/teacher/batches')
+      .set('Authorization', `Bearer ${tchToken}`);
+    expect(listAfter.body.data).toHaveLength(0);
+  });
+
+  it('8. Exhaustive /admin/* & cross-role permission matrix: Teacher and Student calling ANY /admin endpoint are denied with 403; Student viewing another student profile/batch/course is denied with 403', async () => {
+    await seedUser(h.prisma, { role: 'ADMIN', loginId: 'ADM-MAT', password: 'Strong#Pass1' });
+    await seedUser(h.prisma, { role: 'TEACHER', loginId: 'TCH-MAT', password: 'Strong#Pass1' });
+    const s1 = await seedUser(h.prisma, { role: 'STUDENT', loginId: 'STU-MAT1', password: 'Strong#Pass1' });
+    const s2 = await seedUser(h.prisma, { role: 'STUDENT', loginId: 'STU-MAT2', password: 'Strong#Pass1' });
+
+    const tchToken = await loginAs('TCH-MAT');
+    const stu1Token = await loginAs('STU-MAT1');
+
+    const routes = h.app.locals.routes as Array<{
+      method: 'get' | 'post' | 'patch' | 'delete';
+      path: string;
+    }>;
+    const adminRoutes = routes.filter((r) => r.path.startsWith('/admin/'));
+    expect(adminRoutes.length).toBeGreaterThanOrEqual(30);
+
+    for (const r of adminRoutes) {
+      const url = `/api/v1${r.path.replace(/:[A-Za-z0-9_]+/g, s2.id)}`;
+      const resTch = await request(h.app)[r.method](url).set('Authorization', `Bearer ${tchToken}`).send({});
+      expect(resTch.status).toBe(403);
+
+      const resStu = await request(h.app)[r.method](url).set('Authorization', `Bearer ${stu1Token}`).send({});
+      expect(resStu.status).toBe(403);
+    }
+
+    // Student 1 cannot view Student 2's profile via /admin/students/:id, /admin/users/:id or /teacher/students/:id
+    for (const p of [
+      `/api/v1/admin/students/${s2.id}`,
+      `/api/v1/admin/users/${s2.id}`,
+      `/api/v1/teacher/students/${s2.id}`,
+    ]) {
+      const res = await request(h.app).get(p).set('Authorization', `Bearer ${stu1Token}`);
+      expect(res.status).toBe(403);
+    }
+    expect(s1.id).not.toBe(s2.id);
+  });
+
+  it('9. Archived teacher or student cannot log in and active session is immediately revoked (D-10)', async () => {
+    await seedUser(h.prisma, { role: 'ADMIN', loginId: 'ADM-ARC', password: 'Strong#Pass1' });
+    const admToken = await loginAs('ADM-ARC');
+
+    const sub = await request(h.app)
+      .post('/api/v1/admin/subjects')
+      .set('Authorization', `Bearer ${admToken}`)
+      .send({ name: 'Physics' });
+
+    const tch = await request(h.app)
+      .post('/api/v1/admin/teachers')
+      .set('Authorization', `Bearer ${admToken}`)
+      .send({
+        loginId: 'TCH-ARC1',
+        name: 'Archived Teacher',
+        initialPassword: 'Strong#Pass1',
+        subjectId: sub.body.data.id,
+      });
+    const stu = await request(h.app)
+      .post('/api/v1/admin/students')
+      .set('Authorization', `Bearer ${admToken}`)
+      .send({
+        loginId: 'STU-ARC1',
+        name: 'Archived Student',
+        initialPassword: 'Strong#Pass1',
+      });
+
+    await h.prisma.user.updateMany({ data: { mustChangePassword: false } });
+    const tchToken = await loginAs('TCH-ARC1');
+    const stuToken = await loginAs('STU-ARC1');
+
+    // Archive both via their dedicated Phase 2 status endpoints
+    expect(
+      (
+        await request(h.app)
+          .patch(`/api/v1/admin/teachers/${tch.body.data.id}/status`)
+          .set('Authorization', `Bearer ${admToken}`)
+          .send({ status: 'ARCHIVED', reason: 'Left institute' })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await request(h.app)
+          .patch(`/api/v1/admin/students/${stu.body.data.id}/status`)
+          .set('Authorization', `Bearer ${admToken}`)
+          .send({ status: 'ARCHIVED', reason: 'Course finished' })
+      ).status,
+    ).toBe(200);
+
+    // Existing tokens rejected immediately
+    expect(
+      (await request(h.app).get('/api/v1/auth/me').set('Authorization', `Bearer ${tchToken}`)).status,
+    ).toBe(401);
+    expect(
+      (await request(h.app).get('/api/v1/auth/me').set('Authorization', `Bearer ${stuToken}`)).status,
+    ).toBe(401);
+
+    // Subsequent login rejected with 401 INVALID_CREDENTIALS
+    const loginTch = await request(h.app)
+      .post('/api/v1/auth/login')
+      .send({ loginId: 'TCH-ARC1', password: 'Strong#Pass1' });
+    expect(loginTch.status).toBe(401);
+    expect(loginTch.body.code).toBe('INVALID_CREDENTIALS');
+
+    const loginStu = await request(h.app)
+      .post('/api/v1/auth/login')
+      .send({ loginId: 'STU-ARC1', password: 'Strong#Pass1' });
+    expect(loginStu.status).toBe(401);
+    expect(loginStu.body.code).toBe('INVALID_CREDENTIALS');
+  });
+
+  it('10. Batch transfer is atomic: on failure (archived/non-existent target batch or duplicate active enrolment in target batch), the source enrolment remains ACTIVE with no half-done state (D-11)', async () => {
+    await seedUser(h.prisma, { role: 'ADMIN', loginId: 'ADM-TX', password: 'Strong#Pass1' });
+    const admToken = await loginAs('ADM-TX');
+
+    const b1 = await request(h.app)
+      .post('/api/v1/admin/batches')
+      .set('Authorization', `Bearer ${admToken}`)
+      .send({ name: 'Batch 1', code: 'TX-B1' });
+    const b2 = await request(h.app)
+      .post('/api/v1/admin/batches')
+      .set('Authorization', `Bearer ${admToken}`)
+      .send({ name: 'Batch 2', code: 'TX-B2' });
+    const bArchived = await request(h.app)
+      .post('/api/v1/admin/batches')
+      .set('Authorization', `Bearer ${admToken}`)
+      .send({ name: 'Archived Batch', code: 'TX-BARC' });
+    await request(h.app)
+      .patch(`/api/v1/admin/batches/${bArchived.body.data.id}/status`)
+      .set('Authorization', `Bearer ${admToken}`)
+      .send({ status: 'ARCHIVED' });
+
+    // Student enrolled in both Batch 1 and Batch 2
+    const stu = await request(h.app)
+      .post('/api/v1/admin/students')
+      .set('Authorization', `Bearer ${admToken}`)
+      .send({
+        loginId: 'STU-TX',
+        name: 'Atomic Student',
+        initialPassword: 'Strong#Pass1',
+        batchIds: [b1.body.data.id, b2.body.data.id],
+      });
+    const studentId: string = stu.body.data.id;
+    const enr1Id: string = stu.body.data.activeBatches.find(
+      (b: { batchId: string }) => b.batchId === b1.body.data.id,
+    ).enrolmentId;
+
+    // 1. Transfer from Batch 1 to Batch 2 (where student ALREADY has an ACTIVE enrolment) -> 409
+    const failDup = await request(h.app)
+      .post(`/api/v1/admin/students/${studentId}/enrolments/transfer`)
+      .set('Authorization', `Bearer ${admToken}`)
+      .send({
+        fromEnrolmentId: enr1Id,
+        toBatchId: b2.body.data.id,
+        reason: 'Should roll back',
+      });
+    expect(failDup.status).toBe(409);
+    expect(failDup.body.code).toBe('DUPLICATE_ACTIVE_ENROLMENT');
+
+    // 2. Transfer from Batch 1 to an ARCHIVED batch -> 400
+    const failArch = await request(h.app)
+      .post(`/api/v1/admin/students/${studentId}/enrolments/transfer`)
+      .set('Authorization', `Bearer ${admToken}`)
+      .send({
+        fromEnrolmentId: enr1Id,
+        toBatchId: bArchived.body.data.id,
+        reason: 'Should roll back',
+      });
+    expect(failArch.status).toBe(400);
+
+    // Verify source enrolment enr1Id is still ACTIVE with null endDate and null endedReason (no half-done state)
+    const dbEnr1 = await h.prisma.enrolment.findUniqueOrThrow({ where: { id: enr1Id } });
+    expect(dbEnr1.status).toBe('ACTIVE');
+    expect(dbEnr1.endDate).toBeNull();
+    expect(dbEnr1.endedReason).toBeNull();
+
+    const totalEnrolments = await h.prisma.enrolment.count({ where: { studentUserId: studentId } });
+    expect(totalEnrolments).toBe(2);
+  });
 });

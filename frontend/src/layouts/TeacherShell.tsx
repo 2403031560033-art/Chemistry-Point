@@ -3,10 +3,13 @@ import { useAuth } from '../lib/auth/AuthContext';
 
 /**
  * Teacher desktop-first shell (`coachingos_teacher_mockup.png`).
- * Only working Phase 1 pages appear in navigation (D-30).
+ * Only working Phase 1–3 pages appear in navigation (D-30).
  */
 const TEACHER_NAV = [
   { label: 'Dashboard', to: '/teacher', end: true },
+  { label: 'Live classes', to: '/teacher/schedule', end: false },
+  { label: 'Recorded lectures', to: '/teacher/lectures', end: false },
+  { label: 'Upload notes', to: '/teacher/materials', end: false },
   { label: 'My batches', to: '/teacher/batches', end: false },
   { label: 'My students', to: '/teacher/students', end: false },
   { label: 'My courses', to: '/teacher/courses', end: false },

@@ -26,7 +26,7 @@ test.describe('Phase 1 E2E Smoke (Test 30)', () => {
         cwd: backendRoot,
         env: { ...process.env, DATABASE_URL: e2eDbUrl },
         input:
-          'TRUNCATE TABLE "Enrolment", "BatchTeacher", "BatchCourse", "Batch", "Course", "StudentProfile", "TeacherProfile", "Subject", "RefreshToken", "Session", "User", "AuditLog" RESTART IDENTITY CASCADE;',
+          'TRUNCATE TABLE "ClassJoin", "RecordedLecture", "StudyMaterial", "ClassSession", "Enrolment", "BatchTeacher", "BatchCourse", "Batch", "Course", "StudentProfile", "TeacherProfile", "Subject", "RefreshToken", "Session", "User", "AuditLog" RESTART IDENTITY CASCADE;',
         shell: true,
       },
     );
@@ -72,7 +72,7 @@ test.describe('Phase 1 E2E Smoke (Test 30)', () => {
     await expect(adminPage.getByRole('heading', { name: /institute overview/i })).toBeVisible();
 
     // 2. Admin creates a Subject and a Course on the Courses page
-    await adminPage.getByRole('link', { name: 'Courses' }).click();
+    await adminPage.getByRole('link', { name: 'Courses', exact: true }).click();
     await adminPage.getByPlaceholder(/new subject name/i).fill('Chemistry');
     await adminPage.getByRole('button', { name: /add subject/i }).click();
     await expect(adminPage.getByRole('status')).toContainText('Chemistry');
@@ -84,7 +84,7 @@ test.describe('Phase 1 E2E Smoke (Test 30)', () => {
     await expect(adminPage.getByRole('status')).toContainText('Class 12 Physical Chemistry');
 
     // 3. Admin creates a Batch linked to that Course
-    await adminPage.getByRole('link', { name: 'Batches' }).click();
+    await adminPage.getByRole('link', { name: 'Batches', exact: true }).click();
     await adminPage.getByRole('button', { name: /create batch/i }).click();
     await adminPage.getByLabel(/batch name/i).fill('Class 12 JEE Target');
     await adminPage.getByLabel(/batch code/i).fill('XII-JEE-1');
@@ -93,7 +93,7 @@ test.describe('Phase 1 E2E Smoke (Test 30)', () => {
     await expect(adminPage.getByRole('status')).toContainText('Class 12 JEE Target');
 
     // 4. Admin creates a Teacher with Subject=Chemistry and assigns them to the Batch
-    await adminPage.getByRole('link', { name: 'Teachers' }).click();
+    await adminPage.getByRole('link', { name: 'Teachers', exact: true }).click();
     await adminPage.getByRole('button', { name: /create teacher/i }).click();
     await adminPage.getByLabel(/teacher id/i).fill('TCH-101');
     await adminPage.getByLabel(/full name/i).fill('Prof. R. K. Gupta');
@@ -104,7 +104,7 @@ test.describe('Phase 1 E2E Smoke (Test 30)', () => {
     await expect(adminPage.getByRole('status')).toContainText('TCH-101');
 
     // 5. Admin creates a Student enrolled in that Batch
-    await adminPage.getByRole('link', { name: 'Students' }).click();
+    await adminPage.getByRole('link', { name: 'Students', exact: true }).click();
     await adminPage.getByRole('button', { name: /create student/i }).click();
     await adminPage.getByLabel(/student id/i).fill('STU-1001');
     await adminPage.getByLabel(/full name/i).fill('Ananya Singh');
@@ -129,12 +129,38 @@ test.describe('Phase 1 E2E Smoke (Test 30)', () => {
     await expect(teacherPage.getByRole('heading', { name: /teacher dashboard/i })).toBeVisible();
     await expect(teacherPage.getByText(/Class 12 JEE Target/i)).toBeVisible();
 
-    await teacherPage.getByRole('link', { name: 'My students' }).click();
+    await teacherPage.getByRole('link', { name: 'My students', exact: true }).click();
     await expect(teacherPage.getByText('Ananya Singh')).toBeVisible();
 
-    // 7. Student logs in -> forced password change -> sees enrolled Batch & derived Course
+    // 6b. Teacher schedules a published LIVE class, marks it LIVE (Phase 4), and adds a published Recorded Lecture
+    await teacherPage.getByRole('link', { name: 'Live classes', exact: true }).click();
+    await teacherPage.getByRole('button', { name: /schedule class/i }).click();
+    await teacherPage.getByLabel(/^batch$/i).selectOption({ label: 'XII-JEE-1 — Class 12 JEE Target' });
+    await teacherPage.getByLabel(/class title/i).fill('Thermodynamics Live Session 1');
+    await teacherPage.getByLabel(/youtube unlisted link or 11-char video id/i).fill('https://youtu.be/dQw4w9WgXcQ');
+    await teacherPage.getByLabel(/publish immediately/i).check();
+    await teacherPage.getByRole('button', { name: /save class/i }).click();
+    await expect(teacherPage.getByRole('status')).toContainText('Thermodynamics Live Session 1');
+
+    // Phase 4: Teacher clicks "Go Live" (SCHEDULED -> LIVE)
+    await teacherPage.getByRole('button', { name: /go live/i }).click();
+    await expect(teacherPage.getByRole('status')).toContainText('is now LIVE');
+
+    await teacherPage.getByRole('link', { name: 'Recorded lectures', exact: true }).click();
+    await teacherPage.getByRole('button', { name: /add recorded lecture/i }).click();
+    await teacherPage.getByLabel(/^batch$/i).selectOption({ label: 'XII-JEE-1 — Class 12 JEE Target' });
+    await teacherPage.getByLabel(/lecture title/i).fill('Mole Concept Complete Revision');
+    await teacherPage.getByLabel(/youtube unlisted link or 11-char video id/i).fill('https://www.youtube.com/watch?v=M7lc1UVf-VE');
+    await teacherPage.getByRole('button', { name: /save recorded lecture/i }).click();
+    await expect(teacherPage.getByRole('status')).toContainText('Mole Concept Complete Revision');
+
+    // 7. Student logs in -> forced password change -> sees enrolled Batch & derived Course & Phase 3/4 Live Join + youtube-nocookie iframe
     const studentContext = await browser.newContext();
     const studentPage = await studentContext.newPage();
+    // Never call YouTube over the network during tests (Phase 4 rule)
+    await studentPage.route('https://www.youtube-nocookie.com/**', (route) =>
+      route.fulfill({ status: 200, contentType: 'text/html', body: '<html><body>Stubbed YouTube Player</body></html>' }),
+    );
     await studentPage.goto('/sign-in');
     await studentPage.getByLabel(/id \(student id \/ teacher id \/ username\)/i).fill('STU-1001');
     await studentPage.getByLabel(/^password$/i).fill('Init#Student66');
@@ -146,8 +172,20 @@ test.describe('Phase 1 E2E Smoke (Test 30)', () => {
     await studentPage.getByLabel(/confirm new password/i).fill('Student#Personal66');
     await studentPage.getByRole('button', { name: /save new password/i }).click();
     await expect(studentPage.getByRole('heading', { name: /welcome to your learning space/i })).toBeVisible();
-    await expect(studentPage.getByText(/Class 12 JEE Target/i)).toBeVisible();
-    await expect(studentPage.getByText(/Class 12 Physical Chemistry/i)).toBeVisible();
+    await expect(studentPage.getByText(/Class 12 JEE Target/i).first()).toBeVisible();
+    await expect(studentPage.getByText(/Class 12 Physical Chemistry/i).first()).toBeVisible();
+
+    await studentPage.getByRole('link', { name: 'Schedule & Notes', exact: true }).click();
+    await expect(studentPage.getByText('Thermodynamics Live Session 1').first()).toBeVisible();
+    await expect(studentPage.getByText('Mole Concept Complete Revision')).toBeVisible();
+
+    // Phase 4: Student clicks "Join class" and iframe src is the youtube-nocookie.com URL built from stored ID (autoplay=0)
+    await studentPage.getByRole('button', { name: /join class/i }).click();
+    const liveIframe = studentPage.locator('iframe[title*="Thermodynamics Live Session 1"]');
+    await expect(liveIframe).toHaveAttribute(
+      'src',
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=0&rel=0&modestbranding=1',
+    );
 
     // 8. Student cannot open /admin -> sees 403 Access denied
     await studentPage.goto('/admin');

@@ -1,15 +1,20 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { apiRequest } from '../../lib/api/client';
-import type { BatchDto, StudentDto, TeacherDto } from '../../lib/api/types';
+import type {
+  BatchDto,
+  ClassSessionDto,
+  CourseDto,
+  RecordedLectureDto,
+  StudentDto,
+  StudyMaterialDto,
+  SubjectDto,
+  TeacherDto,
+} from '../../lib/api/types';
 
-/**
- * Matches the Admin mockup layout (`coachingos_admin_mockup (1).png`) with the Global Rules brown/beige palette.
- * Shows real database counts for Students, Teachers and Active Batches, and honest empty states for modules built in Phases 3–8.
- */
 export function AdminOverviewPage() {
   const studentsQuery = useQuery({
-    queryKey: ['admin', 'students', 'count'],
+    queryKey: ['admin', 'overview', 'students'],
     queryFn: async () => {
       const { meta } = await apiRequest<StudentDto[]>('/admin/students?page=1&pageSize=1');
       return Number(meta.total ?? 0);
@@ -17,7 +22,7 @@ export function AdminOverviewPage() {
   });
 
   const teachersQuery = useQuery({
-    queryKey: ['admin', 'teachers', 'count'],
+    queryKey: ['admin', 'overview', 'teachers'],
     queryFn: async () => {
       const { meta } = await apiRequest<TeacherDto[]>('/admin/teachers?page=1&pageSize=1');
       return Number(meta.total ?? 0);
@@ -25,115 +30,156 @@ export function AdminOverviewPage() {
   });
 
   const batchesQuery = useQuery({
-    queryKey: ['admin', 'batches', 'count', 'ACTIVE'],
+    queryKey: ['admin', 'overview', 'batches'],
     queryFn: async () => {
-      const { meta } = await apiRequest<BatchDto[]>('/admin/batches?status=ACTIVE&page=1&pageSize=1');
+      const { meta } = await apiRequest<BatchDto[]>('/admin/batches?page=1&pageSize=1');
       return Number(meta.total ?? 0);
+    },
+  });
+
+  const coursesQuery = useQuery({
+    queryKey: ['admin', 'overview', 'courses'],
+    queryFn: async () => {
+      const { meta } = await apiRequest<CourseDto[]>('/admin/courses?page=1&pageSize=1');
+      return Number(meta.total ?? 0);
+    },
+  });
+
+  const subjectsQuery = useQuery({
+    queryKey: ['admin', 'overview', 'subjects'],
+    queryFn: async () => {
+      const { data } = await apiRequest<SubjectDto[]>('/admin/subjects');
+      return data.length;
+    },
+  });
+
+  const classesQuery = useQuery({
+    queryKey: ['admin', 'overview', 'classes'],
+    queryFn: async () => {
+      const { data } = await apiRequest<ClassSessionDto[]>('/admin/classes');
+      return data.length;
+    },
+  });
+
+  const materialsQuery = useQuery({
+    queryKey: ['admin', 'overview', 'materials'],
+    queryFn: async () => {
+      const { data } = await apiRequest<StudyMaterialDto[]>('/admin/materials');
+      return data.length;
+    },
+  });
+
+  const lecturesQuery = useQuery({
+    queryKey: ['admin', 'overview', 'lectures'],
+    queryFn: async () => {
+      const { data } = await apiRequest<RecordedLectureDto[]>('/admin/lectures');
+      return data.length;
     },
   });
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-brand-brown">Institute overview</h1>
-          <p className="mt-1 text-sm text-brand-muted">
-            Manage institute operations from one place.
-          </p>
-        </div>
+      <div>
+        <h1 className="text-2xl font-bold text-brand-brown">Institute overview</h1>
+        <p className="mt-1 text-sm text-brand-muted">
+          Chemistry Point, Jhansi — Students, Teachers, Batches, Courses, Classes, Study Materials & Recorded Lectures.
+        </p>
       </div>
 
-      {/* 4 KPI cards matching the Admin mockup */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-brand-border bg-brand-surface p-5 shadow-sm">
-          <p className="text-sm font-bold text-brand-text">Students</p>
-          <p className="mt-3 text-2xl font-bold text-brand-brown">
-            {studentsQuery.isLoading ? '…' : (studentsQuery.data ?? '—')}
+          <p className="text-xs font-semibold text-brand-muted">Students</p>
+          <p className="mt-1 text-2xl font-bold text-brand-brown">
+            {studentsQuery.data ?? '—'}
           </p>
-          <p className="mt-1 text-xs text-brand-muted">Student records</p>
+          <Link
+            to="/admin/students"
+            className="mt-2 inline-block text-xs font-bold text-brand-brown underline"
+          >
+            Manage students & enrolments →
+          </Link>
         </div>
 
         <div className="rounded-2xl border border-brand-border bg-brand-surface p-5 shadow-sm">
-          <p className="text-sm font-bold text-brand-text">Teachers</p>
-          <p className="mt-3 text-2xl font-bold text-brand-brown">
-            {teachersQuery.isLoading ? '…' : (teachersQuery.data ?? '—')}
+          <p className="text-xs font-semibold text-brand-muted">Teachers</p>
+          <p className="mt-1 text-2xl font-bold text-brand-brown">
+            {teachersQuery.data ?? '—'}
           </p>
-          <p className="mt-1 text-xs text-brand-muted">Teacher records</p>
+          <Link
+            to="/admin/teachers"
+            className="mt-2 inline-block text-xs font-bold text-brand-brown underline"
+          >
+            Manage teachers & batch links →
+          </Link>
         </div>
 
         <div className="rounded-2xl border border-brand-border bg-brand-surface p-5 shadow-sm">
-          <p className="text-sm font-bold text-brand-text">Active batches</p>
-          <p className="mt-3 text-2xl font-bold text-brand-brown">
-            {batchesQuery.isLoading ? '…' : (batchesQuery.data ?? '—')}
+          <p className="text-xs font-semibold text-brand-muted">Batches (Normal + Ranker)</p>
+          <p className="mt-1 text-2xl font-bold text-brand-brown">
+            {batchesQuery.data ?? '—'}
           </p>
-          <p className="mt-1 text-xs text-brand-muted">Batch records</p>
+          <Link
+            to="/admin/batches"
+            className="mt-2 inline-block text-xs font-bold text-brand-brown underline"
+          >
+            Manage batches →
+          </Link>
         </div>
 
         <div className="rounded-2xl border border-brand-border bg-brand-surface p-5 shadow-sm">
-          <p className="text-sm font-bold text-brand-text">Fees outstanding</p>
-          <p className="mt-3 text-2xl font-bold text-brand-brown">₹ —</p>
-          <p className="mt-1 text-xs text-brand-muted">Live fee ledger</p>
+          <p className="text-xs font-semibold text-brand-muted">Courses & Subjects</p>
+          <p className="mt-1 text-2xl font-bold text-brand-brown">
+            {coursesQuery.data ?? '—'}{' '}
+            <span className="text-sm font-normal text-brand-muted">
+              ({subjectsQuery.data ?? 0} subjects)
+            </span>
+          </p>
+          <Link
+            to="/admin/courses"
+            className="mt-2 inline-block text-xs font-bold text-brand-brown underline"
+          >
+            Manage courses & subjects →
+          </Link>
         </div>
-      </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <section className="lg:col-span-2 rounded-2xl border border-brand-border bg-brand-surface p-6 shadow-sm">
-          <h2 className="text-base font-bold text-brand-text">Today&apos;s classes</h2>
-          <p className="text-xs text-brand-muted">Live schedule from published class records</p>
-          <p className="mt-4 text-sm text-brand-muted">No classes scheduled for today.</p>
-          <div className="mt-4 rounded-xl bg-brand-blue-pale px-4 py-3 text-xs font-medium text-brand-text">
-            Class scheduling is enabled in Phase 3 once batches and courses are configured.
-          </div>
-        </section>
-
-        <section className="rounded-2xl border border-brand-border bg-brand-surface p-6 shadow-sm">
-          <h2 className="text-base font-bold text-brand-text">Fee collection</h2>
-          <p className="text-xs text-brand-muted">Calculated from posted transactions</p>
-          <p className="mt-4 text-base font-bold text-brand-muted">No payment data yet</p>
-          <p className="mt-1 text-xs text-brand-muted">
-            Fee summaries appear after fee plans and payment entries are configured.
+        <div className="rounded-2xl border border-brand-border bg-brand-surface p-5 shadow-sm">
+          <p className="text-xs font-semibold text-brand-muted">Scheduled Classes (IST)</p>
+          <p className="mt-1 text-2xl font-bold text-brand-brown">
+            {classesQuery.data ?? '—'}
           </p>
-        </section>
-      </div>
+          <Link
+            to="/admin/classes"
+            className="mt-2 inline-block text-xs font-bold text-brand-brown underline"
+          >
+            Manage class schedule →
+          </Link>
+        </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <section className="lg:col-span-2 rounded-2xl border border-brand-border bg-brand-surface p-6 shadow-sm">
-          <h2 className="text-base font-bold text-brand-text">Recent administrative activity</h2>
-          <p className="text-xs text-brand-muted">Audit-backed events only</p>
-          <p className="mt-4 text-sm text-brand-muted">
-            Account creation, password resets, status changes and sign-in events are recorded in the append-only audit log.
+        <div className="rounded-2xl border border-brand-border bg-brand-surface p-5 shadow-sm">
+          <p className="text-xs font-semibold text-brand-muted">Study Materials (Private Bucket)</p>
+          <p className="mt-1 text-2xl font-bold text-brand-brown">
+            {materialsQuery.data ?? '—'}
           </p>
-        </section>
+          <Link
+            to="/admin/classes"
+            className="mt-2 inline-block text-xs font-bold text-brand-brown underline"
+          >
+            Manage uploaded notes →
+          </Link>
+        </div>
 
-        <section className="rounded-2xl border border-brand-border bg-brand-surface p-6 shadow-sm">
-          <h2 className="text-base font-bold text-brand-text">Quick actions</h2>
-          <div className="mt-4 grid grid-cols-2 gap-3">
-            <Link
-              to="/admin/students"
-              className="rounded-xl bg-brand-blue-pale px-3.5 py-3 text-xs font-bold text-brand-text hover:bg-brand-blue"
-            >
-              Add student
-            </Link>
-            <Link
-              to="/admin/batches"
-              className="rounded-xl bg-brand-blue-pale px-3.5 py-3 text-xs font-bold text-brand-text hover:bg-brand-blue"
-            >
-              Create batch
-            </Link>
-            <Link
-              to="/admin/teachers"
-              className="rounded-xl bg-brand-blue-pale px-3.5 py-3 text-xs font-bold text-brand-text hover:bg-brand-blue"
-            >
-              Add teacher
-            </Link>
-            <Link
-              to="/admin/courses"
-              className="rounded-xl bg-brand-blue-pale px-3.5 py-3 text-xs font-bold text-brand-text hover:bg-brand-blue"
-            >
-              Create course
-            </Link>
-          </div>
-        </section>
+        <div className="rounded-2xl border border-brand-border bg-brand-surface p-5 shadow-sm">
+          <p className="text-xs font-semibold text-brand-muted">Recorded Lectures (YouTube ID)</p>
+          <p className="mt-1 text-2xl font-bold text-brand-brown">
+            {lecturesQuery.data ?? '—'}
+          </p>
+          <Link
+            to="/admin/classes"
+            className="mt-2 inline-block text-xs font-bold text-brand-brown underline"
+          >
+            Manage recorded lectures →
+          </Link>
+        </div>
       </div>
     </div>
   );

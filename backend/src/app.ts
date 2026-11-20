@@ -11,8 +11,11 @@ import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { portalAcademicRoutes } from './modules/academic-portal/portal.routes.js';
 import { adminBatchRoutes } from './modules/batches/batches.routes.js';
+import { classRoutes } from './modules/classes/classes.routes.js';
 import { courseRoutes } from './modules/courses/courses.routes.js';
 import { healthRoutes } from './modules/health/health.routes.js';
+import { materialRoutes } from './modules/materials/materials.routes.js';
+import { recordedLectureRoutes } from './modules/recorded-lectures/recorded-lectures.routes.js';
 import { adminStudentRoutes } from './modules/students/students.routes.js';
 import { subjectRoutes } from './modules/subjects/subjects.routes.js';
 import { adminTeacherRoutes } from './modules/teachers/teachers.routes.js';
@@ -31,6 +34,9 @@ export function buildRoutes(deps: AppDeps): RouteDef[] {
     ...adminStudentRoutes(deps),
     ...adminBatchRoutes(deps),
     ...portalAcademicRoutes(deps),
+    ...classRoutes(deps),
+    ...materialRoutes(deps),
+    ...recordedLectureRoutes(deps),
   ];
 }
 

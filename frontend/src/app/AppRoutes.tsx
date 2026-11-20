@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AdminBatchesPage } from '../features/admin/AdminBatchesPage';
+import { AdminClassesPage } from '../features/admin/AdminClassesPage';
 import { AdminCoursesPage } from '../features/admin/AdminCoursesPage';
 import { AdminOverviewPage } from '../features/admin/AdminOverviewPage';
 import { AdminSettingsPage } from '../features/admin/AdminSettingsPage';
@@ -10,12 +11,18 @@ import { ProfileSettingsPage } from '../features/auth/ProfileSettingsPage';
 import { SignInPage } from '../features/auth/SignInPage';
 import { StudentCoursesPage } from '../features/student/StudentCoursesPage';
 import { StudentHomePage } from '../features/student/StudentHomePage';
+import { StudentSchedulePage } from '../features/student/StudentSchedulePage';
 import {
   TeacherBatchesPage,
   TeacherCoursesPage,
   TeacherStudentsPage,
 } from '../features/teacher/TeacherAcademicPages';
 import { TeacherDashboardPage } from '../features/teacher/TeacherDashboardPage';
+import {
+  TeacherLecturesPage,
+  TeacherMaterialsPage,
+  TeacherSchedulePage,
+} from '../features/teacher/TeacherPhase3Pages';
 import { AdminShell } from '../layouts/AdminShell';
 import { StudentShell } from '../layouts/StudentShell';
 import { TeacherShell } from '../layouts/TeacherShell';
@@ -68,6 +75,7 @@ export function AppRoutes() {
         <Route path="teachers" element={<AdminTeachersPage />} />
         <Route path="batches" element={<AdminBatchesPage />} />
         <Route path="courses" element={<AdminCoursesPage />} />
+        <Route path="classes" element={<AdminClassesPage />} />
         <Route path="settings" element={<AdminSettingsPage />} />
       </Route>
 
@@ -84,6 +92,9 @@ export function AppRoutes() {
         <Route path="batches" element={<TeacherBatchesPage />} />
         <Route path="students" element={<TeacherStudentsPage />} />
         <Route path="courses" element={<TeacherCoursesPage />} />
+        <Route path="lectures" element={<TeacherLecturesPage />} />
+        <Route path="materials" element={<TeacherMaterialsPage />} />
+        <Route path="schedule" element={<TeacherSchedulePage />} />
         <Route path="profile" element={<ProfileSettingsPage />} />
       </Route>
 
@@ -97,6 +108,7 @@ export function AppRoutes() {
         }
       >
         <Route index element={<StudentHomePage />} />
+        <Route path="schedule" element={<StudentSchedulePage />} />
         <Route path="courses" element={<StudentCoursesPage />} />
         <Route path="profile" element={<ProfileSettingsPage />} />
       </Route>
