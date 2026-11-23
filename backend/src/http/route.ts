@@ -16,7 +16,7 @@ export type Access =
     };
 
 export interface RouteDef {
-  method: 'get' | 'post' | 'patch' | 'delete';
+  method: 'get' | 'post' | 'put' | 'patch' | 'delete';
   path: string;
   access: Access;
   /** Require the anti-CSRF header + Origin check (cookie-authenticated endpoints). */
@@ -25,7 +25,7 @@ export interface RouteDef {
 }
 
 export const PUBLIC: Access = { kind: 'public' };
-export const ALL_ROLES: readonly Role[] = ['ADMIN', 'TEACHER', 'STUDENT'];
+export const ALL_ROLES: readonly Role[] = ['ADMIN', 'MANAGER', 'TEACHER', 'STUDENT'];
 
 export function access(roles: readonly Role[], opts: { allowDuringPasswordChange?: boolean } = {}): Access {
   return { kind: 'auth', roles, ...opts };

@@ -13,6 +13,7 @@ datasource db {
 
 enum Role {
   ADMIN
+  MANAGER
   TEACHER
   STUDENT
 }
@@ -91,6 +92,81 @@ enum ClassStatus {
   CANCELLED
 }
 
+/// Phase 5A (D-16b): Batch exam track. Default BOARDS for safe migration of existing rows.
+enum ExamTrack {
+  BOARDS
+  JEE
+  NEET
+}
+
+/// Phase 5A (D-16c): Per-class-session student attendance statuses.
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+/// Phase 5B & 5C (D-28a, D-28b, D-28d): Assessment types. QUIZ is allowed ONLY for JEE/NEET batches.
+enum AssessmentType {
+  TEST
+  QUIZ
+  SUBJECTIVE
+}
+
+enum AssessmentStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  AUTO_SUBMITTED
+}
+
+/// Phase 6 (D-31b): Allowed payment methods.
+enum PaymentMethod {
+  CASH
+  UPI
+  BANK_TRANSFER
+  CHEQUE
+}
+
+/// Phase 6 (D-31b): Append-only ledger entry kinds.
+enum LedgerEntryKind {
+  PAYMENT
+  REVERSAL
+}
+
+/// Phase 6 (D-31c): Receipt status. Reversed receipts remain visible and are marked REVERSED.
+enum ReceiptStatus {
+  ISSUED
+  REVERSED
+}
+
+/// Phase 7A (D-32a): Ranker weekly check-in topic confidence levels.
+enum PlannerTopicLevel {
+  WEAK
+  OK
+  STRONG
+}
+
+/// Phase 7A (D-32c): Ranker weekly plan task statuses.
+enum PlannerTaskStatus {
+  PENDING
+  COMPLETED
+  SKIPPED
+}
+
+/// Phase 7A (D-33b): Teacher recommendation statuses for Ranker Batch candidacy.
+enum RecommendationStatus {
+  PENDING
+  APPROVED
+  DECLINED
+}
+
 model User {
   id                 String     @id @default(uuid()) @db.Uuid
   role               Role
@@ -120,9 +196,27 @@ model User {
   batchTeachers  BatchTeacher[]
   enrolments     Enrolment[]
   taughtClasses  ClassSession[]    @relation("ClassTeacher")
-  uploadedNotes  StudyMaterial[]   @relation("MaterialUploader")
-  addedLectures  RecordedLecture[] @relation("LectureUploader")
-  classJoins     ClassJoin[]       @relation("StudentClassJoins")
+  uploadedNotes        StudyMaterial[]        @relation("MaterialUploader")
+  addedLectures        RecordedLecture[]      @relation("LectureUploader")
+  classJoins           ClassJoin[]            @relation("StudentClassJoins")
+  attendanceRecords      AttendanceRecord[]         @relation("StudentAttendance")
+  markedAttendance       AttendanceRecord[]         @relation("AttendanceMarker")
+  updatedAttendance      AttendanceRecord[]         @relation("AttendanceUpdater")
+  attendanceCorrections  AttendanceCorrection[]     @relation("AttendanceCorrector")
+  createdAssessments     Assessment[]               @relation("AssessmentCreator")
+  assessmentAttempts     AssessmentAttempt[]        @relation("StudentAttempts")
+  reattemptGrantsFor     AssessmentReattemptGrant[] @relation("ReattemptStudent")
+  reattemptGrantsGiven   AssessmentReattemptGrant[] @relation("ReattemptGrantor")
+  subjectiveGradesGiven  SubjectiveGrade[]          @relation("SubjectiveGrader")
+  feeAccounts            FeeAccount[]               @relation("StudentFeeAccounts")
+  createdFeeAccounts     FeeAccount[]               @relation("FeeAccountCreator")
+  feeLedgerEntries       FeeLedgerEntry[]           @relation("FeeLedgerActor")
+  feeReminders           FeeReminder[]              @relation("StudentFeeReminders")
+  rankerCheckIns         RankerWeeklyCheckIn[]      @relation("StudentRankerCheckIns")
+  rankerPlanTasks        RankerPlanTask[]           @relation("StudentRankerTasks")
+  rankerRecsForStudent   RankerRecommendation[]     @relation("RecommendedStudent")
+  rankerRecsByTeacher    RankerRecommendation[]     @relation("RecommendingTeacher")
+  rankerRecsDecided      RankerRecommendation[]     @relation("RecommendationDecider")
 
   @@index([role, status])
 }
@@ -240,6 +334,9 @@ model Course {
   classes          ClassSession[]
   studyMaterials   StudyMaterial[]
   recordedLectures RecordedLecture[]
+  assessments      Assessment[]
+  feePlan          CourseFeePlan?
+  feeAccounts      FeeAccount[]
 
   @@index([subjectId, status])
   @@index([status])
@@ -256,6 +353,7 @@ model Batch {
   startDate        DateTime?   @db.Date
   endDate          DateTime?   @db.Date
   type             BatchType   @default(NORMAL)
+  examTrack        ExamTrack   @default(BOARDS)
   status           BatchStatus @default(ACTIVE)
   createdById      String?     @db.Uuid
   createdAt        DateTime    @default(now()) @db.Timestamptz(3)
@@ -267,6 +365,8 @@ model Batch {
   classes          ClassSession[]
   studyMaterials   StudyMaterial[]
   recordedLectures RecordedLecture[]
+  assessments      Assessment[]
+  rankerRecommendations RankerRecommendation[]
 
   @@index([status, type])
 }
@@ -347,9 +447,10 @@ model ClassSession {
   batch            Batch             @relation(fields: [batchId], references: [id], onDelete: Restrict)
   course           Course            @relation(fields: [courseId], references: [id], onDelete: Restrict)
   teacher          User              @relation("ClassTeacher", fields: [teacherUserId], references: [id], onDelete: Restrict)
-  studyMaterials   StudyMaterial[]
-  recordedLectures RecordedLecture[]
-  joins            ClassJoin[]
+  studyMaterials    StudyMaterial[]
+  recordedLectures  RecordedLecture[]
+  joins             ClassJoin[]
+  attendanceRecords AttendanceRecord[]
 
   @@index([batchId, scheduledStart])
   @@index([teacherUserId, scheduledStart])
@@ -430,4 +531,527 @@ model RecordedLecture {
   @@index([courseId])
   @@index([classId])
 }
+
+/// Phase 5A (D-16c, D-16e): Per-class-session attendance record.
+/// Unique by (classId, studentUserId). Corrections keep history in AttendanceCorrection + AuditLog.
+model AttendanceRecord {
+  id            String           @id @default(uuid()) @db.Uuid
+  classId       String           @db.Uuid
+  studentUserId String           @db.Uuid
+  status        AttendanceStatus
+  note          String?          @db.VarChar(500)
+  markedById    String           @db.Uuid
+  markedAt      DateTime         @default(now()) @db.Timestamptz(3)
+  updatedById   String?          @db.Uuid
+  createdAt     DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime         @updatedAt @db.Timestamptz(3)
+
+  class       ClassSession           @relation(fields: [classId], references: [id], onDelete: Cascade)
+  student     User                   @relation("StudentAttendance", fields: [studentUserId], references: [id], onDelete: Cascade)
+  markedBy    User                   @relation("AttendanceMarker", fields: [markedById], references: [id], onDelete: Restrict)
+  updatedBy   User?                  @relation("AttendanceUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+  corrections AttendanceCorrection[]
+
+  @@unique([classId, studentUserId])
+  @@index([classId, status])
+  @@index([studentUserId, createdAt])
+}
+
+/// Phase 5A (D-16e): Immutable correction history for attendance changes after initial save.
+model AttendanceCorrection {
+  id                 String           @id @default(uuid()) @db.Uuid
+  attendanceRecordId String           @db.Uuid
+  previousStatus     AttendanceStatus
+  newStatus          AttendanceStatus
+  previousNote       String?          @db.VarChar(500)
+  newNote            String?          @db.VarChar(500)
+  reason             String           @db.VarChar(500)
+  correctedById      String           @db.Uuid
+  correctedAt        DateTime         @default(now()) @db.Timestamptz(3)
+
+  attendanceRecord AttendanceRecord @relation(fields: [attendanceRecordId], references: [id], onDelete: Cascade)
+  correctedBy      User             @relation("AttendanceCorrector", fields: [correctedById], references: [id], onDelete: Restrict)
+
+  @@index([attendanceRecordId, correctedAt])
+}
+
+/// Phase 5B (D-28a, D-28b, D-28c): MCQ TEST or QUIZ assessment (one batch per assessment).
+/// Negative marking and QUIZ type are strictly allowed ONLY for JEE or NEET batches.
+model Assessment {
+  id                     String           @id @default(uuid()) @db.Uuid
+  type                   AssessmentType
+  status                 AssessmentStatus @default(DRAFT)
+  title                  String           @db.VarChar(160)
+  description            String?          @db.VarChar(1000)
+  topic                  String?          @db.VarChar(160)
+  batchId                String           @db.Uuid
+  courseId               String           @db.Uuid
+  createdById            String           @db.Uuid
+  startAt                DateTime?        @db.Timestamptz(3)
+  durationMinutes        Int?
+  endAt                  DateTime?        @db.Timestamptz(3)
+  graceMinutes           Int              @default(15)
+  negativeMarkingEnabled Boolean          @default(false)
+  marksPerCorrect        Int              @default(4)
+  negativeMarksPerWrong  Int              @default(0)
+  publishedAt            DateTime?        @db.Timestamptz(3)
+  closedAt               DateTime?        @db.Timestamptz(3)
+  resultsPublished       Boolean          @default(false)
+  resultsPublishedAt     DateTime?        @db.Timestamptz(3)
+  resultsPublishedById   String?          @db.Uuid
+  createdAt              DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt              DateTime         @updatedAt @db.Timestamptz(3)
+
+  batch           Batch                      @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  course          Course                     @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  createdBy       User                       @relation("AssessmentCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  questions       AssessmentQuestion[]
+  attempts        AssessmentAttempt[]
+  reattemptGrants AssessmentReattemptGrant[]
+
+  @@index([batchId, status, type])
+  @@index([createdById, createdAt])
+}
+
+/// Phase 5B: Single-correct MCQ question. `correctOptionIndex` is NEVER returned to students.
+model AssessmentQuestion {
+  id                 String   @id @default(uuid()) @db.Uuid
+  assessmentId       String   @db.Uuid
+  orderIndex         Int
+  prompt             String   @db.VarChar(2000)
+  options            Json
+  correctOptionIndex Int
+  marks              Int?
+  modelAnswer        String?  @db.VarChar(5000)
+  markingChecklist   String?  @db.VarChar(3000)
+  imageBucket        String?  @db.VarChar(120)
+  imagePath          String?  @db.VarChar(300)
+  imageOriginalName  String?  @db.VarChar(255)
+  imageMimeType      String?  @db.VarChar(64)
+  imageSizeBytes     Int?
+  createdAt          DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(3)
+
+  assessment       Assessment              @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  answers          AssessmentAnswer[]
+  subjectivePhotos SubjectiveAnswerPhoto[]
+  subjectiveGrades SubjectiveGrade[]
+
+  @@index([assessmentId, orderIndex])
+}
+
+/// Phase 5B (D-28c): Explicit re-attempt grant for a specific student with required reason and window.
+model AssessmentReattemptGrant {
+  id            String    @id @default(uuid()) @db.Uuid
+  assessmentId  String    @db.Uuid
+  studentUserId String    @db.Uuid
+  grantedById   String    @db.Uuid
+  reason        String    @db.VarChar(500)
+  windowStartAt DateTime  @default(now()) @db.Timestamptz(3)
+  windowEndAt   DateTime  @db.Timestamptz(3)
+  consumedAt    DateTime? @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+
+  assessment Assessment         @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  student    User               @relation("ReattemptStudent", fields: [studentUserId], references: [id], onDelete: Cascade)
+  grantedBy  User               @relation("ReattemptGrantor", fields: [grantedById], references: [id], onDelete: Restrict)
+  attempt    AssessmentAttempt?
+
+  @@index([assessmentId, studentUserId, createdAt])
+}
+
+/// Phase 5B: Student assessment attempt. Keeps old attempts when a re-attempt is granted.
+model AssessmentAttempt {
+  id                    String        @id @default(uuid()) @db.Uuid
+  assessmentId          String        @db.Uuid
+  studentUserId         String        @db.Uuid
+  attemptNumber         Int
+  reattemptGrantId      String?       @unique @db.Uuid
+  status                AttemptStatus @default(IN_PROGRESS)
+  startedAt             DateTime      @default(now()) @db.Timestamptz(3)
+  deadlineAt            DateTime?     @db.Timestamptz(3)
+  submittedAt           DateTime?     @db.Timestamptz(3)
+  totalQuestions        Int           @default(0)
+  maxMarks              Int           @default(0)
+  correctCount          Int           @default(0)
+  wrongCount            Int           @default(0)
+  unattemptedCount      Int           @default(0)
+  positiveMarks         Int           @default(0)
+  negativeMarksDeducted Int           @default(0)
+  totalMarks            Int           @default(0)
+  isGraded              Boolean       @default(false)
+  createdAt             DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime      @updatedAt @db.Timestamptz(3)
+
+  assessment       Assessment                @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  student          User                      @relation("StudentAttempts", fields: [studentUserId], references: [id], onDelete: Cascade)
+  reattemptGrant   AssessmentReattemptGrant? @relation(fields: [reattemptGrantId], references: [id], onDelete: SetNull)
+  answers          AssessmentAnswer[]
+  subjectivePhotos SubjectiveAnswerPhoto[]
+  subjectiveGrades SubjectiveGrade[]
+
+  @@unique([assessmentId, studentUserId, attemptNumber])
+  @@index([assessmentId, status, deadlineAt])
+  @@index([studentUserId, assessmentId])
+}
+
+/// Phase 5B: Saved student answer per question in an attempt.
+model AssessmentAnswer {
+  id                  String   @id @default(uuid()) @db.Uuid
+  attemptId           String   @db.Uuid
+  questionId          String   @db.Uuid
+  selectedOptionIndex Int?
+  savedAt             DateTime @default(now()) @db.Timestamptz(3)
+
+  attempt  AssessmentAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question AssessmentQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, questionId])
+  @@index([attemptId])
+}
+
+/// Phase 5C (D-28e, D-28f): Handwritten answer photo uploaded by a student for a SUBJECTIVE question.
+/// Stored in private SUPABASE_BUCKET_MATERIALS under `answer-sheets/`. Deleted 60 days after result publication.
+model SubjectiveAnswerPhoto {
+  id                String    @id @default(uuid()) @db.Uuid
+  attemptId         String    @db.Uuid
+  questionId        String    @db.Uuid
+  bucket            String    @db.VarChar(120)
+  storagePath       String    @unique @db.VarChar(350)
+  originalName      String    @db.VarChar(255)
+  mimeType          String    @db.VarChar(64)
+  sizeBytes         Int
+  isLateUpload      Boolean   @default(false)
+  uploadedAt        DateTime  @default(now()) @db.Timestamptz(3)
+  deletedAt         DateTime? @db.Timestamptz(3)
+  deleteFailedCount Int       @default(0)
+
+  attempt  AssessmentAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question AssessmentQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([attemptId, questionId, deletedAt])
+  @@index([deletedAt, uploadedAt])
+}
+
+/// Phase 5C (D-28e): Manual teacher grade per question for a SUBJECTIVE attempt.
+/// Marks and comments survive 60-day answer-photo deletion.
+model SubjectiveGrade {
+  id           String   @id @default(uuid()) @db.Uuid
+  attemptId    String   @db.Uuid
+  questionId   String   @db.Uuid
+  marksAwarded Int
+  comment      String?  @db.VarChar(1000)
+  gradedById   String   @db.Uuid
+  gradedAt     DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  attempt  AssessmentAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question AssessmentQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  gradedBy User               @relation("SubjectiveGrader", fields: [gradedById], references: [id], onDelete: Restrict)
+
+  @@unique([attemptId, questionId])
+  @@index([attemptId])
+}
+
+/// Phase 6 (D-31c, D-36): Singleton institute details displayed on printable fee receipts.
+model InstituteSettings {
+  id            String   @id @default("default") @db.VarChar(32)
+  instituteName String   @default("Chemistry Point") @db.VarChar(160)
+  address       String   @default("Ground floor, multilevel parking opposite Zudio, Elite Chauraha, Jhansi") @db.VarChar(500)
+  phone1        String   @default("9336366995") @db.VarChar(20)
+  phone2        String?  @default("8924078524") @db.VarChar(20)
+  gstNumber     String?  @db.VarChar(32)
+  updatedById   String?  @db.Uuid
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
+}
+
+/// Phase 6 (D-31a): Fee plan per Course (in integer paise). Changing a plan later does not change existing fee accounts.
+model CourseFeePlan {
+  id              String   @id @default(uuid()) @db.Uuid
+  courseId        String   @unique @db.Uuid
+  totalFeePaise   Int
+  instalmentCount Int
+  dueDayOfMonth   Int
+  updatedById     String?  @db.Uuid
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(3)
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Restrict)
+}
+
+/// Phase 6 (D-31a): Links one Student to one Course with a snapshot of the fee plan.
+/// Outstanding balance is NEVER stored here; always derived from the append-only ledger.
+model FeeAccount {
+  id              String   @id @default(uuid()) @db.Uuid
+  studentUserId   String   @db.Uuid
+  courseId        String   @db.Uuid
+  startMonth      String   @db.VarChar(7)
+  totalFeePaise   Int
+  instalmentCount Int
+  dueDayOfMonth   Int
+  createdById     String   @db.Uuid
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(3)
+
+  student       User             @relation("StudentFeeAccounts", fields: [studentUserId], references: [id], onDelete: Restrict)
+  course        Course           @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  createdBy     User             @relation("FeeAccountCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  instalments   FeeInstalment[]
+  ledgerEntries FeeLedgerEntry[]
+  receipts      FeeReceipt[]
+  reminders     FeeReminder[]
+
+  @@unique([studentUserId, courseId])
+  @@index([studentUserId])
+  @@index([courseId])
+}
+
+/// Phase 6 (D-31a): Monthly instalment schedule for a FeeAccount. Sum always equals FeeAccount.totalFeePaise.
+model FeeInstalment {
+  id               String   @id @default(uuid()) @db.Uuid
+  feeAccountId     String   @db.Uuid
+  instalmentNumber Int
+  dueDate          String   @db.VarChar(10)
+  amountPaise      Int
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @db.Timestamptz(3)
+
+  feeAccount  FeeAccount             @relation(fields: [feeAccountId], references: [id], onDelete: Cascade)
+  allocations FeePaymentAllocation[]
+  reminders   FeeReminder[]
+
+  @@unique([feeAccountId, instalmentNumber])
+  @@index([dueDate])
+}
+
+/// Phase 6 (D-31b): Append-only ledger entry (PAYMENT or REVERSAL).
+/// Database trigger blocks UPDATE and DELETE on this table.
+model FeeLedgerEntry {
+  id                String          @id @default(uuid()) @db.Uuid
+  feeAccountId      String          @db.Uuid
+  kind              LedgerEntryKind
+  amountPaise       Int
+  method            PaymentMethod
+  paymentDate       String          @db.VarChar(10)
+  reference         String?         @db.VarChar(120)
+  note              String?         @db.VarChar(500)
+  idempotencyKey    String?         @db.VarChar(120)
+  reversedPaymentId String?         @unique @db.Uuid
+  reversalReason    String?         @db.VarChar(500)
+  balanceAfterPaise Int
+  actorUserId       String          @db.Uuid
+  actorRole         Role
+  actorName         String          @db.VarChar(120)
+  actorLoginId      String          @db.VarChar(32)
+  createdAt         DateTime        @default(now()) @db.Timestamptz(3)
+
+  feeAccount      FeeAccount             @relation(fields: [feeAccountId], references: [id], onDelete: Restrict)
+  actor           User                   @relation("FeeLedgerActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+  reversedPayment FeeLedgerEntry?        @relation("PaymentReversal", fields: [reversedPaymentId], references: [id], onDelete: Restrict)
+  reversalEntry   FeeLedgerEntry?        @relation("PaymentReversal")
+  allocations     FeePaymentAllocation[]
+  receipt         FeeReceipt?            @relation("PaymentReceipt")
+
+  @@unique([feeAccountId, idempotencyKey])
+  @@index([feeAccountId, createdAt])
+}
+
+/// Phase 6 (D-31b): Allocation of a ledger entry to an instalment (+paise for PAYMENT, -paise for REVERSAL).
+model FeePaymentAllocation {
+  id             String   @id @default(uuid()) @db.Uuid
+  ledgerEntryId  String   @db.Uuid
+  instalmentId   String   @db.Uuid
+  allocatedPaise Int
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+
+  ledgerEntry FeeLedgerEntry @relation(fields: [ledgerEntryId], references: [id], onDelete: Restrict)
+  instalment  FeeInstalment  @relation(fields: [instalmentId], references: [id], onDelete: Restrict)
+
+  @@index([instalmentId])
+  @@index([ledgerEntryId])
+}
+
+/// Phase 6 (D-31c): Sequential receipt counter per financial year (April–March, e.g. '2026-27').
+model FeeReceiptCounter {
+  financialYear String   @id @db.VarChar(16)
+  lastSeq       Int      @default(0)
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
+}
+
+/// Phase 6 (D-31c): Receipt issued in the same transaction as a payment. Marked REVERSED when reversed.
+model FeeReceipt {
+  id                String        @id @default(uuid()) @db.Uuid
+  receiptNumber     String        @unique @db.VarChar(32)
+  financialYear     String        @db.VarChar(16)
+  sequenceNumber    Int
+  feeAccountId      String        @db.Uuid
+  paymentEntryId    String        @unique @db.Uuid
+  reversalEntryId   String?       @unique @db.Uuid
+  status            ReceiptStatus @default(ISSUED)
+  reversedAt        DateTime?     @db.Timestamptz(3)
+  reversalReason    String?       @db.VarChar(500)
+  studentName       String        @db.VarChar(120)
+  studentLoginId    String        @db.VarChar(32)
+  courseTitle       String        @db.VarChar(200)
+  amountPaise       Int
+  method            PaymentMethod
+  paymentDate       String        @db.VarChar(10)
+  reference         String?       @db.VarChar(120)
+  balanceAfterPaise Int
+  receivedByName    String        @db.VarChar(120)
+  receivedByLoginId String        @db.VarChar(32)
+  receivedByRole    Role
+  createdAt         DateTime      @default(now()) @db.Timestamptz(3)
+
+  feeAccount   FeeAccount     @relation(fields: [feeAccountId], references: [id], onDelete: Restrict)
+  paymentEntry FeeLedgerEntry @relation("PaymentReceipt", fields: [paymentEntryId], references: [id], onDelete: Restrict)
+
+  @@unique([financialYear, sequenceNumber])
+  @@index([feeAccountId, createdAt])
+}
+
+/// Phase 6 (D-25): In-app fee reminder generated by idempotent BullMQ job (5d before, on due date, every 7d overdue).
+model FeeReminder {
+  id             String   @id @default(uuid()) @db.Uuid
+  studentUserId  String   @db.Uuid
+  feeAccountId   String   @db.Uuid
+  instalmentId   String   @db.Uuid
+  triggerKind    String   @db.VarChar(32)
+  triggerDateIst String   @db.VarChar(10)
+  dueDate        String   @db.VarChar(10)
+  unpaidPaise    Int
+  message        String   @db.VarChar(500)
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+
+  student    User          @relation("StudentFeeReminders", fields: [studentUserId], references: [id], onDelete: Cascade)
+  feeAccount FeeAccount    @relation(fields: [feeAccountId], references: [id], onDelete: Cascade)
+  instalment FeeInstalment @relation(fields: [instalmentId], references: [id], onDelete: Cascade)
+
+  @@unique([instalmentId, triggerDateIst])
+  @@index([studentUserId, createdAt])
+}
+
+/// Phase 7A (D-32a): Ranker Batch weekly check-in (Monday to Sunday in IST).
+/// One check-in per student per week (unique by studentUserId and weekStartDate).
+model RankerWeeklyCheckIn {
+  id            String   @id @default(uuid()) @db.Uuid
+  studentUserId String   @db.Uuid
+  /// Monday of the week in Asia/Kolkata IST ('YYYY-MM-DD')
+  weekStartDate String   @db.VarChar(10)
+  /// Sunday of the week in Asia/Kolkata IST ('YYYY-MM-DD')
+  weekEndDate   String   @db.VarChar(10)
+  monHours      Int
+  tueHours      Int
+  wedHours      Int
+  thuHours      Int
+  friHours      Int
+  satHours      Int
+  sunHours      Int
+  goalText      String?  @db.VarChar(500)
+  nextTestDate  String?  @db.VarChar(10)
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
+
+  student User                 @relation("StudentRankerCheckIns", fields: [studentUserId], references: [id], onDelete: Cascade)
+  topics  RankerCheckInTopic[]
+  tasks   RankerPlanTask[]
+
+  @@unique([studentUserId, weekStartDate])
+  @@index([studentUserId, weekStartDate])
+}
+
+/// Phase 7A (D-32a): Student-typed topic in a weekly check-in (1..30 topics per week).
+model RankerCheckInTopic {
+  id        String            @id @default(uuid()) @db.Uuid
+  checkInId String            @db.Uuid
+  sortOrder Int
+  topicName String            @db.VarChar(100)
+  level     PlannerTopicLevel
+  note      String?           @db.VarChar(500)
+  createdAt DateTime          @default(now()) @db.Timestamptz(3)
+
+  checkIn RankerWeeklyCheckIn @relation(fields: [checkInId], references: [id], onDelete: Cascade)
+  tasks   RankerPlanTask[]
+
+  @@index([checkInId, sortOrder])
+}
+
+/// Phase 7A (D-32b, D-32c): Deterministic weekly study plan task block.
+model RankerPlanTask {
+  id              String            @id @default(uuid()) @db.Uuid
+  checkInId       String            @db.Uuid
+  topicId         String?           @db.Uuid
+  studentUserId   String            @db.Uuid
+  /// 0 = Monday .. 6 = Sunday
+  dayIndex        Int
+  /// Date in Asia/Kolkata IST ('YYYY-MM-DD')
+  dateIst         String            @db.VarChar(10)
+  sortOrder       Int
+  topicName       String            @db.VarChar(100)
+  level           PlannerTopicLevel
+  durationMinutes Int
+  plannedMinutes  Int
+  isRevision      Boolean           @default(false)
+  reasonText      String            @db.VarChar(200)
+  status          PlannerTaskStatus @default(PENDING)
+  completedAt     DateTime?         @db.Timestamptz(3)
+  skippedAt       DateTime?         @db.Timestamptz(3)
+  createdAt       DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime          @updatedAt @db.Timestamptz(3)
+
+  checkIn RankerWeeklyCheckIn  @relation(fields: [checkInId], references: [id], onDelete: Cascade)
+  topic   RankerCheckInTopic?  @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  student User                 @relation("StudentRankerTasks", fields: [studentUserId], references: [id], onDelete: Cascade)
+  history RankerTaskHistory[]
+
+  @@index([checkInId, dayIndex, sortOrder])
+  @@index([studentUserId, dateIst])
+}
+
+/// Phase 7A (D-32c): Status/edit/reschedule change history on a RankerPlanTask.
+model RankerTaskHistory {
+  id                     String             @id @default(uuid()) @db.Uuid
+  taskId                 String             @db.Uuid
+  action                 String             @db.VarChar(48)
+  fromStatus             PlannerTaskStatus?
+  toStatus               PlannerTaskStatus
+  fromDayIndex           Int?
+  toDayIndex             Int
+  fromDurationMinutes    Int?
+  toDurationMinutes      Int
+  fromTopicName          String?            @db.VarChar(100)
+  toTopicName            String             @db.VarChar(100)
+  createdAt              DateTime           @default(now()) @db.Timestamptz(3)
+
+  task RankerPlanTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId, createdAt])
+}
+
+/// Phase 7A (D-33b): Teacher recommendation for Ranker Batch candidacy.
+model RankerRecommendation {
+  id                   String               @id @default(uuid()) @db.Uuid
+  studentUserId        String               @db.Uuid
+  teacherUserId        String               @db.Uuid
+  batchId              String?              @db.Uuid
+  note                 String               @db.VarChar(1000)
+  averagePercentage    Float
+  publishedResultCount Int
+  status               RecommendationStatus @default(PENDING)
+  decidedByUserId      String?              @db.Uuid
+  decidedAt            DateTime?            @db.Timestamptz(3)
+  decisionNote         String?              @db.VarChar(500)
+  createdAt            DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime             @updatedAt @db.Timestamptz(3)
+
+  student   User   @relation("RecommendedStudent", fields: [studentUserId], references: [id], onDelete: Cascade)
+  teacher   User   @relation("RecommendingTeacher", fields: [teacherUserId], references: [id], onDelete: Cascade)
+  batch     Batch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  decidedBy User?  @relation("RecommendationDecider", fields: [decidedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([studentUserId, status])
+  @@index([teacherUserId, createdAt])
+  @@index([status, createdAt])
+}
+
 

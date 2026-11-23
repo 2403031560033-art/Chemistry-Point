@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiRequest } from '../../lib/api/client';
 import type { BatchDto, CourseDto, StudentDto } from '../../lib/api/types';
+import { StaffRankerSection } from '../ranker/StaffRankerSection';
 
 /** Teacher "My batches" page (D-08: sees only assigned batches and their students). */
 export function TeacherBatchesPage() {
@@ -127,6 +128,9 @@ export function TeacherBatchesPage() {
           )}
         </section>
       ) : null}
+
+      {/* Phase 7A: Ranker Candidates, Teacher Recommendations & Ranker Student Weekly Reports */}
+      <StaffRankerSection mode="teacher" batches={batchesQuery.data ?? []} />
     </div>
   );
 }

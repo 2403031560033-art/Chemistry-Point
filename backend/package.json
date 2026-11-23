@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "dotenv -e ../.env -- tsx watch src/server.ts",
     "start": "node dist/server.js",
+    "worker": "dotenv -e ../.env -- tsx src/worker.ts",
+    "worker:prod": "node dist/worker.js",
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
@@ -22,6 +24,7 @@
   "dependencies": {
     "@prisma/client": "6.19.3",
     "argon2": "^0.44.0",
+    "bullmq": "^6.7.8",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "express": "^5.1.0",

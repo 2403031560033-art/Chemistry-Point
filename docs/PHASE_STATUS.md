@@ -6,11 +6,14 @@
 | 1 | Foundation, login, roles, permissions | **COMPLETE & ACCEPTED** | 2026-11-18 | 25 backend tests + 5 frontend tests + 1 Playwright E2E test passing |
 | 2 | Students, teachers, subjects, courses, batches, enrolments | **COMPLETE & ACCEPTED** | 2026-11-19 | 35 backend tests (25 Phase 1 + 10 Phase 2 including full permission matrix) + 8 frontend tests + 1 Playwright E2E test passing |
 | 3 | Schedule, notes, study material (Supabase), recorded lectures | **COMPLETE & ACCEPTED (with Fixes 1–3 verified)** | 2026-11-20 | 42 backend tests + 11 frontend tests; replace-file failure-safety order fixed & verified |
-| 4 | YouTube Live, join records, recordings | **COMPLETE & VERIFIED (awaiting Phase 5 approval)** | 2026-11-20 | 46 backend tests (25 P1 + 10 P2 + 7 P3 + 4 P4) + 12 frontend tests + 1 Playwright E2E verifying `youtube-nocookie.com` iframe; `docs/KNOWN_LIMITS.md` created; 5 Prisma migrations applied |
-| 5 | Attendance, tests, quizzes, results | NOT STARTED | | |
-| 6 | Fees, manual payments, receipts, reminders | NOT STARTED | | |
-| 7 | Check-in, planner, Ranker, feedback | NOT STARTED | | |
-| 8 | Notifications, reports, security, testing, deployment | NOT STARTED | | |
+| 4 | YouTube Live, join records, recordings | **COMPLETE & ACCEPTED** | 2026-11-20 | 47 backend tests (25 P1 + 10 P2 + 7 P3 + 5 P4) + 12 frontend tests + 1 Playwright E2E; `docs/KNOWN_LIMITS.md` created; 5 Prisma migrations applied |
+| 5A | Attendance & Batch exam track (`BOARDS`/`JEE`/`NEET`) | **COMPLETE & ACCEPTED** | 2026-11-20 | 53 backend tests (incl. past-class transfer/drop/complete fix) + 14 frontend tests + Playwright E2E; 6 Prisma migrations applied |
+| 5B | MCQ Tests, Quizzes & Results | **COMPLETE & ACCEPTED** | 2026-11-20 | 58 backend tests (25 P1 + 10 P2 + 7 P3 + 5 P4 + 6 P5A + 5 P5B) + 15 frontend tests + Playwright E2E; 7 Prisma migrations applied |
+| 5C | Subjective (image-answer) tests & 60-day / 120-day cleanup job | **COMPLETE & ACCEPTED** | 2026-11-22 | 65 backend tests (+7 P5C incl. 60d/120d cleanup & live Supabase Storage check) + 16 frontend tests + Playwright E2E; 8 Prisma migrations applied |
+| 6 | Fees, manual payments, receipts, reminders & Manager role | **COMPLETE & ACCEPTED (with Checks 1–4 verified)** | 2026-11-23 | 72 backend tests (+7 P6 covering paise split, row-locked concurrent payments, sequential FY receipts by creation date, DB append-only ledger & allocation triggers, Manager isolation, BullMQ schedulers, reminders & audit) + 18 frontend tests (+2 P6) + Playwright E2E; 10 Prisma migrations applied |
+| 7A | Ranker Batch weekly planner, live progress, weekly report, candidates & teacher recommendations | **COMPLETE & VERIFIED (awaiting Phase 7B approval)** | 2026-11-24 | 81 backend tests (+9 P7A) + 20 frontend tests (+2 P7A) + Playwright E2E; `docs/PLANNER.md` created; 11 Prisma migrations applied |
+| 7B | Feedback links & notifications | NOT STARTED | | |
+| 8 | Final reports, security hardening, testing, deployment | NOT STARTED | | |
 
 ---
 

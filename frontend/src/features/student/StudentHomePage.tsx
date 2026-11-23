@@ -5,6 +5,7 @@ import type {
   BatchDto,
   ClassSessionDto,
   CourseDto,
+  StudentFeesViewDto,
 } from '../../lib/api/types';
 import { formatIstSchedule } from '../admin/AdminClassesPage';
 
@@ -34,15 +35,77 @@ export function StudentHomePage() {
     refetchInterval: 45_000,
   });
 
+  const feesQuery = useQuery({
+    queryKey: ['student', 'fees', 'home-warnings'],
+    queryFn: async () => {
+      const { data } = await apiRequest<StudentFeesViewDto>('/student/fees');
+      return data;
+    },
+    refetchInterval: 60_000,
+  });
+
   const tomorrowClasses = tomorrowQuery.data ?? [];
+  const feeWarnings = feesQuery.data?.activeWarnings ?? [];
 
   return (
     <div className="space-y-5">
+      {feeWarnings.length > 0 ? (
+        <section
+          aria-label="Fee reminder warnings"
+          className="space-y-2 rounded-2xl border border-brand-warning/40 bg-brand-warning/15 p-4 shadow-sm"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-bold uppercase tracking-wide text-brand-brown">
+              Fee Reminder
+            </p>
+            <Link
+              to="/student/fees"
+              className="text-xs font-bold text-brand-brown underline hover:text-brand-brown-hover"
+            >
+              View Fees &amp; Receipts →
+            </Link>
+          </div>
+          {feeWarnings.map((w) => (
+            <div
+              key={w.instalmentId}
+              role="status"
+              className={`rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
+                w.kind === 'OVERDUE'
+                  ? 'border-brand-error/30 bg-brand-error/10 text-brand-error'
+                  : 'border-brand-warning/30 bg-white/80 text-brand-brown'
+              }`}
+            >
+              {w.message}
+            </div>
+          ))}
+        </section>
+      ) : null}
+
       <section className="rounded-2xl bg-brand-blue-pale p-6">
         <h1 className="text-2xl font-bold text-brand-brown">Welcome to your learning space</h1>
         <p className="mt-1 text-sm text-brand-muted">
           Your classes, resources and study plan in one place.
         </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Link
+            to="/student/assessments"
+            className="rounded-xl bg-brand-brown px-4 py-2 text-xs font-bold text-white hover:bg-brand-brown-hover"
+          >
+            Tests & Quizzes
+          </Link>
+          <Link
+            to="/student/schedule"
+            className="rounded-xl border border-brand-border bg-white px-4 py-2 text-xs font-bold text-brand-brown hover:bg-brand-beige"
+          >
+            Schedule, Notes & Attendance
+          </Link>
+          <Link
+            to="/student/fees"
+            className="rounded-xl border border-brand-border bg-white px-4 py-2 text-xs font-bold text-brand-brown hover:bg-brand-beige"
+          >
+            Fees & Receipts
+          </Link>
+        </div>
       </section>
 
       <section className="rounded-2xl border border-brand-border bg-brand-surface p-5 shadow-sm">

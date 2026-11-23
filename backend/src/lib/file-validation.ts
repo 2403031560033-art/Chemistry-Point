@@ -149,3 +149,33 @@ export function validateMaterialBuffer(buffer: Buffer, originalFilename: string)
     'Unsupported or forged file content. Allowed formats: PDF, DOC, DOCX, PPT, PPTX, JPG, PNG.',
   );
 }
+
+/** Phase 5B (D-28c): Optional question diagram/formula image max size (5 MB default). */
+export const MAX_QUESTION_IMAGE_BYTES = 5 * 1024 * 1024;
+
+export function validateQuestionImageBuffer(
+  buffer: Buffer,
+  originalName: string,
+): ValidatedFile {
+  if (!buffer || buffer.length === 0) {
+    throw badRequest(ErrorCode.VALIDATION_ERROR, 'Image file cannot be empty.');
+  }
+  if (buffer.length > MAX_QUESTION_IMAGE_BYTES) {
+    throw new AppError(
+      413,
+      ErrorCode.FILE_TOO_LARGE,
+      'Question image exceeds the 5 MB maximum size limit.',
+    );
+  }
+  const safeOriginalName = sanitizeFileName(originalName);
+  if (startsWith(buffer, PNG_MAGIC)) {
+    return { ext: 'png', mimeType: 'image/png', sizeBytes: buffer.length, safeOriginalName };
+  }
+  if (startsWith(buffer, JPG_MAGIC)) {
+    return { ext: 'jpg', mimeType: 'image/jpeg', sizeBytes: buffer.length, safeOriginalName };
+  }
+  throw badRequest(
+    ErrorCode.INVALID_FILE_TYPE,
+    'Only real JPG and PNG images are allowed for question diagrams.',
+  );
+}

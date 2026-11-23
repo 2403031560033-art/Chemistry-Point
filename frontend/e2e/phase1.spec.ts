@@ -26,7 +26,7 @@ test.describe('Phase 1 E2E Smoke (Test 30)', () => {
         cwd: backendRoot,
         env: { ...process.env, DATABASE_URL: e2eDbUrl },
         input:
-          'TRUNCATE TABLE "ClassJoin", "RecordedLecture", "StudyMaterial", "ClassSession", "Enrolment", "BatchTeacher", "BatchCourse", "Batch", "Course", "StudentProfile", "TeacherProfile", "Subject", "RefreshToken", "Session", "User", "AuditLog" RESTART IDENTITY CASCADE;',
+          'TRUNCATE TABLE "RankerTaskHistory", "RankerPlanTask", "RankerCheckInTopic", "RankerWeeklyCheckIn", "RankerRecommendation", "FeeReminder", "FeeReceipt", "FeeReceiptCounter", "FeePaymentAllocation", "FeeLedgerEntry", "FeeInstalment", "FeeAccount", "CourseFeePlan", "InstituteSettings", "SubjectiveGrade", "SubjectiveAnswerPhoto", "AssessmentAnswer", "AssessmentAttempt", "AssessmentReattemptGrant", "AssessmentQuestion", "Assessment", "AttendanceCorrection", "AttendanceRecord", "ClassJoin", "RecordedLecture", "StudyMaterial", "ClassSession", "Enrolment", "BatchTeacher", "BatchCourse", "Batch", "Course", "StudentProfile", "TeacherProfile", "Subject", "RefreshToken", "Session", "User", "AuditLog" RESTART IDENTITY CASCADE;',
         shell: true,
       },
     );
@@ -186,6 +186,243 @@ test.describe('Phase 1 E2E Smoke (Test 30)', () => {
       'src',
       'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=0&rel=0&modestbranding=1',
     );
+
+    // Phase 5A: Teacher opens Attendance sheet -> sees pre-filled suggestion from Join -> saves -> Student sees own attendance & 100%
+    await teacherPage.getByRole('link', { name: 'Live classes', exact: true }).click();
+    await teacherPage.getByRole('button', { name: /^attendance$/i }).click();
+    await expect(teacherPage.getByText(/pre-filled suggestion from live class join records/i)).toBeVisible();
+    await expect(teacherPage.getByLabel(/attendance status for ananya singh/i)).toHaveValue('PRESENT');
+    await teacherPage.getByRole('button', { name: /save attendance/i }).click();
+    await expect(teacherPage.getByRole('status')).toContainText('Attendance saved successfully');
+    await teacherPage.getByRole('button', { name: /^close$/i }).click();
+
+    await studentPage.reload();
+    await expect(studentPage.getByRole('heading', { name: /my attendance/i })).toBeVisible();
+    await expect(studentPage.getByText('100%')).toBeVisible();
+    await expect(studentPage.getByText('PRESENT').first()).toBeVisible();
+
+    // Phase 5B: Teacher creates & publishes a TEST -> Student attempts it -> Teacher publishes results -> Student sees own marks only
+    await teacherPage.getByRole('link', { name: 'Tests & quizzes', exact: true }).click();
+    await teacherPage.getByRole('button', { name: /create assessment/i }).click();
+    await teacherPage.getByLabel(/^batch$/i).selectOption({ index: 1 });
+    await teacherPage.getByLabel(/^title$/i).fill('Unit Test 1 — Solutions');
+    await teacherPage.getByRole('button', { name: /save draft/i }).click();
+    await expect(teacherPage.getByRole('status')).toContainText('Unit Test 1 — Solutions');
+
+    await teacherPage.getByLabel(/question prompt/i).fill('What is the atomic number of Carbon?');
+    await teacherPage.getByLabel('Option A').fill('4');
+    await teacherPage.getByLabel('Option B').fill('6');
+    await teacherPage.getByLabel('Option C').fill('8');
+    await teacherPage.getByLabel('Option D').fill('12');
+    await teacherPage.getByLabel(/correct option/i).selectOption('1');
+    await teacherPage.getByRole('button', { name: /add question/i }).click();
+    await expect(teacherPage.getByRole('status')).toContainText('Question added');
+
+    await teacherPage.getByRole('button', { name: /publish assessment/i }).click();
+    await expect(teacherPage.getByRole('status')).toContainText('Published "Unit Test 1 — Solutions"');
+
+    // Student attempts the published test
+    await studentPage.goto('/student/assessments');
+    await expect(studentPage.getByText('Unit Test 1 — Solutions')).toBeVisible();
+    await studentPage.getByRole('button', { name: /start assessment/i }).click();
+    await expect(studentPage.getByText(/what is the atomic number of carbon/i)).toBeVisible();
+    await studentPage.getByLabel(/B\. 6/i).check();
+    await studentPage.getByRole('button', { name: /submit assessment/i }).click();
+    await expect(studentPage.getByText(/result pending teacher publication/i).first()).toBeVisible();
+
+    // Teacher publishes results -> Student reloads and sees own marks (4 / 4)
+    await teacherPage.getByRole('button', { name: /publish results/i }).click();
+    await expect(teacherPage.getByRole('status')).toContainText('Published results');
+
+    await studentPage.reload();
+    await expect(studentPage.getByText('Your Score: 4 / 4')).toBeVisible();
+
+    // Phase 5C: Teacher creates SUBJECTIVE test -> Student uploads answer photo -> Teacher manually grades -> publishes results -> Student sees own marks & comment (never model answer)
+    await teacherPage.getByRole('button', { name: /create assessment/i }).click();
+    await teacherPage.getByLabel(/^batch$/i).selectOption({ index: 1 });
+    await teacherPage.getByLabel(/assessment type/i).selectOption('SUBJECTIVE');
+    await teacherPage.getByLabel(/^title$/i).fill('Boards Subjective 1');
+    await teacherPage.getByRole('button', { name: /save draft/i }).click();
+    await expect(teacherPage.getByRole('status')).toContainText('Boards Subjective 1');
+
+    await teacherPage.getByLabel(/question prompt/i).fill('Derive the Nernst equation.');
+    await teacherPage.getByLabel(/max marks/i).fill('5');
+    await teacherPage.getByLabel(/model answer/i).fill('SECRET_NERNST_SOLUTION');
+    await teacherPage.getByRole('button', { name: /add subjective question/i }).click();
+    await expect(teacherPage.getByRole('status')).toContainText('Subjective question added');
+
+    await teacherPage.getByRole('button', { name: /publish assessment/i }).click();
+    await expect(teacherPage.getByRole('status')).toContainText('Published "Boards Subjective 1"');
+
+    // Student uploads answer photo and submits
+    await studentPage.reload();
+    await expect(studentPage.getByText('Boards Subjective 1')).toBeVisible();
+    await studentPage.getByRole('button', { name: /start assessment/i }).click();
+    await expect(studentPage.getByText(/derive the nernst equation/i)).toBeVisible();
+    const validPng = Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+      0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+      0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+      0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
+      0x42, 0x60, 0x82,
+    ]);
+    await studentPage.locator('input[type="file"]').setInputFiles({
+      name: 'nernst-answer.png',
+      mimeType: 'image/png',
+      buffer: validPng,
+    });
+    await expect(studentPage.getByRole('status')).toContainText('Answer photo uploaded');
+    await studentPage.getByRole('button', { name: /submit assessment/i }).click();
+    await expect(studentPage.getByText(/result pending teacher grading/i).first()).toBeVisible();
+
+    // Teacher opens Results -> Grades -> Publishes Results
+    const subjectiveRow = teacherPage.locator('tr', { hasText: 'Boards Subjective 1' });
+    await subjectiveRow.getByRole('button', { name: /^results$/i }).click();
+    await teacherPage.getByRole('button', { name: /^grade$/i }).click();
+    await expect(teacherPage.getByText('SECRET_NERNST_SOLUTION')).toBeVisible();
+    await teacherPage.getByLabel(/marks awarded/i).fill('4');
+    await teacherPage.getByLabel(/teacher comment/i).fill('Good derivation');
+    await teacherPage.getByRole('button', { name: /save grade/i }).click();
+    await expect(teacherPage.getByRole('status')).toContainText('Grade saved');
+    await teacherPage.getByRole('dialog', { name: 'Manual Subjective Grading' }).getByRole('button', { name: /^close$/i }).click();
+    await teacherPage.getByRole('dialog', { name: 'Assessment Results' }).getByRole('button', { name: /^close$/i }).click();
+
+    await subjectiveRow.getByRole('button', { name: /publish results/i }).click();
+    await expect(teacherPage.getByRole('status')).toContainText('Published results for "Boards Subjective 1"');
+
+    // Student sees own marks & comment (and NEVER the model answer)
+    await studentPage.reload();
+    await expect(studentPage.getByText('Your Score: 4 / 5')).toBeVisible();
+    await studentPage.getByRole('button', { name: /view per-question marks & comments/i }).click();
+    await expect(studentPage.getByText('Good derivation')).toBeVisible();
+    await expect(studentPage.getByText('SECRET_NERNST_SOLUTION')).toHaveCount(0);
+    await studentPage.getByRole('dialog', { name: 'Subjective Result Breakdown' }).getByRole('button', { name: /^close$/i }).click();
+
+    // Phase 6: Admin creates a course fee plan, a student fee account & a Manager -> Manager logs in and records a payment -> Student sees reduced balance & receipt -> Manager denied on non-fee page -> Admin reverses the payment
+    await adminPage.getByRole('link', { name: 'Fees', exact: true }).click();
+    await adminPage.getByLabel(/^course$/i).selectOption({ index: 1 });
+    await adminPage.getByLabel(/total fee \(in paise\)/i).fill('1200000');
+    await adminPage.getByLabel(/monthly instalments/i).fill('3');
+    await adminPage.getByLabel(/due day/i).fill('10');
+    await adminPage.getByRole('button', { name: /save plan/i }).click();
+    await expect(adminPage.getByRole('status')).toContainText('Course fee plan saved');
+
+    await adminPage.getByRole('button', { name: /create student fee account/i }).click();
+    await adminPage.getByLabel(/^student$/i).selectOption({ index: 1 });
+    await adminPage.getByRole('button', { name: /^create fee account$/i }).click();
+    await expect(adminPage.getByRole('status')).toContainText('Fee account created for Ananya Singh');
+
+    // Admin creates Manager account in Settings
+    await adminPage.getByRole('link', { name: 'Settings', exact: true }).click();
+    await adminPage.getByLabel(/manager id/i).fill('MGR-1001');
+    await adminPage.getByLabel(/manager name/i).fill('Rajesh Gupta');
+    await adminPage.getByLabel(/temporary password/i).fill('Temp#Mgr88');
+    await adminPage.getByRole('button', { name: /create manager/i }).click();
+    await expect(adminPage.getByRole('status')).toContainText('Created Manager account "MGR-1001"');
+
+    // Manager logs in -> forced password change -> records payment of 400,000 paise
+    const managerContext = await browser.newContext();
+    const managerPage = await managerContext.newPage();
+    await managerPage.goto('/sign-in');
+    await managerPage.getByLabel(/id \(student id \/ teacher id \/ username\)/i).fill('MGR-1001');
+    await managerPage.getByLabel(/^password$/i).fill('Temp#Mgr88');
+    await managerPage.getByRole('button', { name: /sign in/i }).click();
+
+    await expect(managerPage).toHaveURL(/\/change-password/);
+    await managerPage.getByLabel(/current password/i).fill('Temp#Mgr88');
+    await managerPage.getByLabel(/^new password$/i).fill('Mgr#Secure88');
+    await managerPage.getByLabel(/confirm new password/i).fill('Mgr#Secure88');
+    await managerPage.getByRole('button', { name: /save new password/i }).click();
+
+    await expect(managerPage).toHaveURL(/\/manager/);
+    await managerPage.getByRole('button', { name: /record payment/i }).click();
+    await managerPage.getByLabel(/amount \(in paise\)/i).fill('400000');
+    await managerPage.getByRole('button', { name: /confirm payment/i }).click();
+    await expect(managerPage.getByRole('dialog', { name: 'Fee Receipt' })).toContainText('CP/');
+    await expect(managerPage.getByRole('dialog', { name: 'Fee Receipt' })).toContainText('Chemistry Point');
+    await managerPage.getByRole('dialog', { name: 'Fee Receipt' }).getByRole('button', { name: /^close$/i }).click();
+
+    // Manager is denied on a non-fee page (/admin)
+    await managerPage.goto('/admin');
+    await expect(managerPage.getByRole('heading', { name: /access denied \(403\)/i })).toBeVisible();
+
+    // Student sees the reduced balance (800,000 paise / ₹8000.00) and the printable receipt
+    await studentPage.goto('/student/fees');
+    await expect(studentPage.getByText(/Outstanding: ₹8000\.00 \(800000 paise\)/i)).toBeVisible();
+    await studentPage.getByRole('button', { name: /view \/ print receipt/i }).click();
+    await expect(studentPage.getByRole('dialog', { name: 'Fee Receipt' })).toContainText(
+      'Ground floor, multilevel parking opposite Zudio, Elite Chauraha, Jhansi',
+    );
+    await studentPage.getByRole('dialog', { name: 'Fee Receipt' }).getByRole('button', { name: /^close$/i }).click();
+
+    // Admin reverses the payment -> receipt marked REVERSED & balance restored
+    await adminPage.getByRole('link', { name: 'Fees', exact: true }).click();
+    await adminPage.getByRole('button', { name: /ledger & receipts/i }).click();
+    await adminPage.getByRole('button', { name: /reverse payment/i }).click();
+    await adminPage.getByLabel(/mandatory reversal reason/i).fill('Entered wrong UPI reference');
+    await adminPage.getByRole('button', { name: /confirm reversal/i }).click();
+    await expect(adminPage.getByRole('status')).toContainText('Payment reversed and receipt marked REVERSED');
+
+    await managerContext.close();
+
+    // Phase 7A: Non-Ranker student does not see Planner; Teacher recommends student for Ranker Batch -> Admin approves & creates a Ranker batch enrolling the student -> Student sees Planner, submits weekly check-in, completes a task -> Teacher views weekly report
+    await studentPage.goto('/student');
+    await expect(studentPage.getByRole('link', { name: 'Planner' })).toHaveCount(0);
+
+    // Teacher recommends Ananya Singh for Ranker Batch from My Batches
+    await teacherPage.getByRole('link', { name: 'My batches', exact: true }).click();
+    await expect(teacherPage.getByText('Ranker Candidates (Sorted by Published Result Average)')).toBeVisible();
+    await teacherPage.getByRole('button', { name: /recommend for ranker/i }).click();
+    await teacherPage.getByLabel(/recommendation note/i).fill('Consistently high marks in published tests and offline sheets.');
+    await teacherPage.getByRole('button', { name: /submit recommendation/i }).click();
+    await expect(teacherPage.getByRole('status')).toContainText('Recommendation submitted for Ananya Singh');
+
+    // Admin sees recommendation on Batches page, approves it, creates a RANKER batch (assigned to Dr. Verma) and enrols Ananya Singh
+    await adminPage.getByRole('link', { name: 'Batches', exact: true }).click();
+    await expect(adminPage.getByText('Consistently high marks in published tests and offline sheets.')).toBeVisible();
+    await adminPage.getByRole('button', { name: /^approve$/i }).click();
+    await expect(adminPage.getByRole('status')).toContainText('Recommendation for Ananya Singh marked APPROVED');
+
+    await adminPage.getByRole('button', { name: /create batch/i }).click();
+    await adminPage.getByLabel(/batch name/i).fill('Ranker JEE Elite');
+    await adminPage.getByLabel(/batch code/i).fill('RNK-ELITE-1');
+    await adminPage.getByLabel(/^batch type$/i).selectOption('RANKER');
+    await adminPage.getByLabel(/^exam track$/i).selectOption('JEE');
+    await adminPage.getByLabel(/Class 12 Physical Chemistry/i).check();
+    await adminPage.getByLabel(/Prof\. R\. K\. Gupta/i).check();
+    await adminPage.getByRole('button', { name: /^create batch$/i }).click();
+    await expect(adminPage.getByRole('status').first()).toContainText('Ranker JEE Elite');
+
+    const rankerRow = adminPage.locator('tr', { hasText: 'Ranker JEE Elite' });
+    await rankerRow.getByRole('button', { name: /manage & roster/i }).click();
+    await adminPage.getByLabel(/select student to enrol/i).selectOption({ index: 1 });
+    await adminPage.getByRole('button', { name: /enrol student/i }).click();
+    await expect(adminPage.getByRole('status').first()).toContainText('Student enrolled in batch');
+
+    // Now Ananya Singh is in a Ranker batch -> reloads and sees Planner nav item, submits weekly check-in, gets deterministic plan, and completes a task
+    await studentPage.reload();
+    await expect(studentPage.getByRole('link', { name: 'Planner' })).toBeVisible();
+    await studentPage.getByRole('link', { name: 'Planner' }).click();
+    await expect(studentPage.getByRole('heading', { name: /weekly study planner/i })).toBeVisible();
+
+    await studentPage.getByPlaceholder(/Topic 1 \(e\.g\. Electrochemistry\)/i).fill('Electrochemistry Nernst');
+    await studentPage.getByPlaceholder(/e\.g\. Complete 150 JEE Advanced PYQs/i).fill('Master Nernst and Faraday laws');
+    await studentPage.getByRole('button', { name: /submit weekly check-in & generate plan/i }).click();
+    await expect(studentPage.getByRole('status')).toContainText('Weekly study plan generated');
+    await expect(studentPage.getByText('Marked weak: extra practice time').first()).toBeVisible();
+
+    await studentPage.getByRole('button', { name: /^complete$/i }).first().click();
+    await expect(studentPage.getByRole('status')).toContainText('Study task updated');
+
+    // Teacher refreshes My batches and views Ananya Singh's weekly study report
+    await teacherPage.reload();
+    await teacherPage.getByRole('button', { name: /view weekly report/i }).click();
+    await expect(teacherPage.getByText(/Weekly Study Report — Ananya Singh/i)).toBeVisible();
+    await expect(teacherPage.getByText('Master Nernst and Faraday laws')).toBeVisible();
+    await teacherPage.getByRole('button', { name: /close report/i }).click();
+
+    // Return Admin to Students page for the final step 9 password-reset check
+    await adminPage.getByRole('link', { name: 'Students', exact: true }).click();
 
     // 8. Student cannot open /admin -> sees 403 Access denied
     await studentPage.goto('/admin');

@@ -1,4 +1,34 @@
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from '@playwright/test';
+
+const cfgDir = dirname(fileURLToPath(import.meta.url));
+function readRootStorageEnv(): Record<string, string> {
+  const out: Record<string, string> = {};
+  try {
+    const raw = readFileSync(resolve(cfgDir, '../.env'), 'utf8');
+    for (const line of raw.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      const eq = trimmed.indexOf('=');
+      if (eq > 0) {
+        const k = trimmed.slice(0, eq).trim();
+        if (k === 'SUPABASE_URL' || k === 'SUPABASE_SERVICE_ROLE_KEY' || k === 'SUPABASE_BUCKET_MATERIALS') {
+          out[k] = trimmed
+            .slice(eq + 1)
+            .replace(/#.*$/, '')
+            .trim()
+            .replace(/^[<'"\s]+|[>'"\s]+$/g, '');
+        }
+      }
+    }
+  } catch {
+    // Ignore when .env is absent
+  }
+  return out;
+}
+const rootStorageEnv = readRootStorageEnv();
 
 export default defineConfig({
   testDir: './e2e',
@@ -31,6 +61,7 @@ export default defineConfig({
         LOGIN_IP_WINDOW_SECONDS: '900',
         APP_TIMEZONE: 'Asia/Kolkata',
         LOG_LEVEL: 'warn',
+        ...rootStorageEnv,
       },
     },
     {

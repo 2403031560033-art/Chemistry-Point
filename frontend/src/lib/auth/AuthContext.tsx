@@ -20,6 +20,8 @@ export function homePathForRole(role: Role): string {
   switch (role) {
     case 'ADMIN':
       return '/admin';
+    case 'MANAGER':
+      return '/manager';
     case 'TEACHER':
       return '/teacher';
     case 'STUDENT':

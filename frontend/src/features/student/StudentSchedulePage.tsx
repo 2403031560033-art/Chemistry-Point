@@ -7,6 +7,7 @@ import {
   type ClassSessionDto,
   type RecordedLectureDto,
   type SignedFileAccessDto,
+  type StudentAttendanceDto,
   type StudyMaterialDto,
 } from '../../lib/api/types';
 import { formatFileSize, formatIstSchedule } from '../admin/AdminClassesPage';
@@ -46,6 +47,15 @@ export function StudentSchedulePage() {
       return data;
     },
     refetchInterval: 45_000,
+  });
+
+  const attendanceQuery = useQuery({
+    queryKey: ['student', 'attendance'],
+    queryFn: async () => {
+      const { data } = await apiRequest<StudentAttendanceDto>('/student/attendance');
+      return data;
+    },
+    refetchInterval: 60_000,
   });
 
   const joinClassMutation = useMutation({
@@ -306,6 +316,72 @@ export function StudentSchedulePage() {
               );
             })}
           </div>
+        )}
+      </section>
+
+      {/* My Attendance (D-16c: own attendance & simple percentage per batch) */}
+      <section className="space-y-3 rounded-2xl border border-brand-border bg-brand-surface p-5 shadow-sm">
+        <h2 className="text-base font-bold text-brand-brown">My Attendance</h2>
+        {attendanceQuery.isLoading ? (
+          <p className="text-xs text-brand-muted">Loading attendance…</p>
+        ) : (
+          <>
+            {(attendanceQuery.data?.batchSummaries ?? []).length > 0 ? (
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                {(attendanceQuery.data?.batchSummaries ?? []).map((b) => (
+                  <div
+                    key={b.batchId}
+                    className="rounded-xl border border-brand-border bg-brand-beige/50 p-3 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-brand-brown">
+                        {b.batchName} ({b.batchCode})
+                      </span>
+                      <span className="rounded-full bg-brand-blue-pale px-2 py-0.5 font-bold text-brand-text">
+                        {b.attendancePercentage !== null ? `${b.attendancePercentage}%` : '—'}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-brand-muted">
+                      Present: {b.presentCount} • Late: {b.lateCount} • Excused: {b.excusedCount} •
+                      Absent: {b.absentCount} (Total: {b.totalClasses})
+                    </p>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            {(attendanceQuery.data?.records ?? []).length === 0 ? (
+              <p className="text-xs text-brand-muted">No attendance records marked yet.</p>
+            ) : (
+              <div className="space-y-2">
+                {(attendanceQuery.data?.records ?? []).map((r) => (
+                  <div
+                    key={r.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-border bg-white p-3 text-xs"
+                  >
+                    <div>
+                      <p className="font-bold text-brand-brown">{r.classTitle}</p>
+                      <p className="text-[11px] text-brand-muted">
+                        {formatIstSchedule(r.scheduledStart)} IST • {r.batch.code} • {r.course.title}
+                      </p>
+                      {r.note ? <p className="mt-0.5 text-[11px] text-brand-text">{r.note}</p> : null}
+                    </div>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 font-bold ${
+                        r.status === 'PRESENT'
+                          ? 'bg-brand-success/15 text-brand-success'
+                          : r.status === 'LATE' || r.status === 'EXCUSED'
+                            ? 'bg-brand-warning/20 text-brand-warning'
+                            : 'bg-brand-error/15 text-brand-error'
+                      }`}
+                    >
+                      {r.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
         )}
       </section>
     </div>

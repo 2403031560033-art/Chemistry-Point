@@ -12,6 +12,7 @@ const ADMIN_NAV = [
   { label: 'Batches', to: '/admin/batches', end: false },
   { label: 'Courses', to: '/admin/courses', end: false },
   { label: 'Classes', to: '/admin/classes', end: false },
+  { label: 'Fees', to: '/admin/fees', end: false },
   { label: 'Settings', to: '/admin/settings', end: false },
 ];
 

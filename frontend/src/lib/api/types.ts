@@ -1,12 +1,17 @@
-export type Role = 'ADMIN' | 'TEACHER' | 'STUDENT';
+export type Role = 'ADMIN' | 'MANAGER' | 'TEACHER' | 'STUDENT';
 export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
 export type SubjectStatus = 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
 export type CourseStatus = 'ACTIVE' | 'INACTIVE' | 'COMPLETED' | 'ARCHIVED';
 export type BatchStatus = 'ACTIVE' | 'INACTIVE' | 'COMPLETED' | 'ARCHIVED';
 export type BatchType = 'NORMAL' | 'RANKER';
+export type ExamTrack = 'BOARDS' | 'JEE' | 'NEET';
 export type EnrolmentStatus = 'ACTIVE' | 'COMPLETED' | 'DROPPED';
 export type ClassType = 'LIVE' | 'OFFLINE';
 export type ClassStatus = 'SCHEDULED' | 'LIVE' | 'COMPLETED' | 'CANCELLED';
+export type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED';
+export type AssessmentType = 'TEST' | 'QUIZ' | 'SUBJECTIVE';
+export type AssessmentStatus = 'DRAFT' | 'PUBLISHED' | 'CLOSED';
+export type AttemptStatus = 'IN_PROGRESS' | 'SUBMITTED' | 'AUTO_SUBMITTED' | 'NOT_ATTEMPTED';
 
 export interface ClassSessionDto {
   id: string;
@@ -173,6 +178,304 @@ export interface ClassJoinsListDto {
   }>;
 }
 
+export interface AttendanceCorrectionDto {
+  id: string;
+  previousStatus: AttendanceStatus;
+  newStatus: AttendanceStatus;
+  previousNote: string | null;
+  newNote: string | null;
+  reason: string;
+  correctedBy: { id: string; loginId: string; name: string };
+  correctedAt: string;
+}
+
+export interface AttendanceSheetRowDto {
+  studentUserId: string;
+  loginId: string;
+  name: string;
+  enrolmentStartDate: string;
+  joinedAt: string | null;
+  recordId: string | null;
+  status: AttendanceStatus | null;
+  suggestedStatus: AttendanceStatus | null;
+  note: string | null;
+  markedAt: string | null;
+  markedBy: { id: string; loginId: string; name: string } | null;
+  corrections: AttendanceCorrectionDto[];
+}
+
+export interface AttendanceSheetDto {
+  class: {
+    id: string;
+    title: string;
+    classType: ClassType;
+    status: ClassStatus;
+    scheduledStart: string;
+    scheduledEnd: string;
+    classDateIst: string;
+    batch: { id: string; name: string; code: string; examTrack: ExamTrack; type: BatchType };
+    course: { id: string; title: string };
+  };
+  isSaved: boolean;
+  isPreFillSuggestion: boolean;
+  rows: AttendanceSheetRowDto[];
+}
+
+export interface StudentAttendanceDto {
+  todayIst: string;
+  batchSummaries: Array<{
+    batchId: string;
+    batchName: string;
+    batchCode: string;
+    examTrack: ExamTrack;
+    totalClasses: number;
+    presentCount: number;
+    lateCount: number;
+    excusedCount: number;
+    absentCount: number;
+    attendancePercentage: number | null;
+  }>;
+  records: Array<{
+    id: string;
+    classId: string;
+    classTitle: string;
+    classType: ClassType;
+    scheduledStart: string;
+    batch: { id: string; name: string; code: string; examTrack: ExamTrack };
+    course: { id: string; title: string };
+    status: AttendanceStatus;
+    note: string | null;
+    markedAt: string;
+  }>;
+}
+
+export interface StaffAssessmentDto {
+  id: string;
+  type: AssessmentType;
+  status: AssessmentStatus;
+  title: string;
+  description: string | null;
+  topic: string | null;
+  batchId: string;
+  courseId: string;
+  startAt: string | null;
+  durationMinutes: number | null;
+  endAt: string | null;
+  graceMinutes?: number;
+  graceEndAt?: string | null;
+  negativeMarkingEnabled: boolean;
+  marksPerCorrect: number;
+  negativeMarksPerWrong: number;
+  publishedAt: string | null;
+  closedAt: string | null;
+  resultsPublished: boolean;
+  resultsPublishedAt: string | null;
+  questionCount: number;
+  attemptCount: number;
+  isLocked: boolean;
+  batch: { id: string; name: string; code: string; examTrack: ExamTrack; type: BatchType };
+  course: { id: string; title: string };
+  createdBy: { id: string; loginId: string; name: string; role: Role };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StaffAssessmentDetailDto extends StaffAssessmentDto {
+  questions: Array<{
+    id: string;
+    orderIndex: number;
+    prompt: string;
+    options: string[];
+    correctOptionIndex: number;
+    marks: number | null;
+    modelAnswer?: string | null;
+    markingChecklist?: string | null;
+    hasImage: boolean;
+    imageOriginalName: string | null;
+  }>;
+  reattemptGrants: Array<{
+    id: string;
+    student: { id: string; loginId: string; name: string };
+    grantedBy: { id: string; loginId: string; name: string };
+    reason: string;
+    windowStartAt: string;
+    windowEndAt: string;
+    consumedAt: string | null;
+  }>;
+}
+
+export interface StaffAssessmentResultsDto {
+  assessment: StaffAssessmentDto;
+  rows: Array<{
+    studentUserId: string;
+    loginId: string;
+    name: string;
+    attemptId?: string | null;
+    status: AttemptStatus | 'NOT_ATTEMPTED';
+    attemptNumber: number;
+    totalAttempts: number;
+    totalMarks: number | null;
+    maxMarks: number | null;
+    correctCount: number;
+    wrongCount: number;
+    unattemptedCount: number;
+    negativeMarksDeducted: number;
+    isGraded?: boolean;
+    photoCount?: number;
+    hasLateUpload?: boolean;
+    submittedAt: string | null;
+  }>;
+}
+
+export interface SubjectivePhotoDto {
+  id: string;
+  questionId: string;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+  isLateUpload: boolean;
+  uploadedAt: string;
+  url: string;
+}
+
+export interface SubjectiveQuestionGradeDto {
+  questionId: string;
+  orderIndex: number;
+  prompt: string;
+  maxMarks: number;
+  marksAwarded: number;
+  comment: string | null;
+}
+
+export interface StaffGradingSheetDto {
+  assessment: {
+    id: string;
+    title: string;
+    resultsPublished: boolean;
+    batch: { id: string; name: string; code: string; examTrack: ExamTrack };
+  };
+  attempt: {
+    id: string;
+    attemptNumber: number;
+    status: AttemptStatus | 'NOT_ATTEMPTED';
+    isGraded: boolean;
+    totalMarks: number;
+    maxMarks: number;
+    submittedAt: string | null;
+    student: { id: string; loginId: string; name: string };
+  };
+  questions: Array<{
+    questionId: string;
+    orderIndex: number;
+    prompt: string;
+    maxMarks: number;
+    modelAnswer: string | null;
+    markingChecklist: string | null;
+    questionImageUrl: string | null;
+    photos: Array<{
+      id: string;
+      originalName: string;
+      mimeType: string;
+      sizeBytes: number;
+      isLateUpload: boolean;
+      uploadedAt: string;
+      url: string;
+    }>;
+    grade: {
+      marksAwarded: number;
+      comment: string | null;
+      gradedBy: { id: string; loginId: string; name: string };
+      gradedAt: string;
+    } | null;
+  }>;
+}
+
+export interface StudentResultSummaryDto {
+  totalMarks: number;
+  maxMarks: number;
+  correctCount: number;
+  wrongCount: number;
+  unattemptedCount: number;
+  negativeMarksDeducted: number;
+  isNotAttempted?: boolean;
+  questionGrades?: SubjectiveQuestionGradeDto[];
+}
+
+export interface StudentAssessmentItemDto {
+  id: string;
+  type: AssessmentType;
+  status: AssessmentStatus;
+  title: string;
+  description: string | null;
+  topic: string | null;
+  batch: { id: string; name: string; code: string; examTrack: ExamTrack };
+  course: { id: string; title: string };
+  startAt: string | null;
+  durationMinutes: number | null;
+  endAt: string | null;
+  graceMinutes?: number;
+  graceEndAt?: string | null;
+  negativeMarkingEnabled: boolean;
+  marksPerCorrect: number;
+  negativeMarksPerWrong: number;
+  questionCount: number;
+  resultsPublished: boolean;
+  hasActiveReattemptGrant: boolean;
+  serverNow: string;
+  resultStatus: 'NOT_ATTEMPTED' | 'IN_PROGRESS' | 'PENDING' | 'PUBLISHED';
+  myLatestAttempt: {
+    id: string;
+    attemptNumber: number;
+    status: AttemptStatus;
+    startedAt: string;
+    deadlineAt: string | null;
+    submittedAt: string | null;
+  } | null;
+  myResult: StudentResultSummaryDto | null;
+}
+
+export interface StudentAttemptPayloadDto {
+  serverNow: string;
+  attempt: {
+    id: string;
+    assessmentId: string;
+    attemptNumber: number;
+    status: AttemptStatus;
+    startedAt: string;
+    deadlineAt: string | null;
+    submittedAt: string | null;
+  };
+  assessment: {
+    id: string;
+    type: AssessmentType;
+    title: string;
+    description: string | null;
+    topic: string | null;
+    batch: { id: string; name: string; code: string; examTrack: ExamTrack };
+    course: { id: string; title: string };
+    startAt?: string | null;
+    endAt?: string | null;
+    durationMinutes?: number | null;
+    graceMinutes?: number;
+    graceEndAt?: string | null;
+    negativeMarkingEnabled: boolean;
+    marksPerCorrect: number;
+    negativeMarksPerWrong: number;
+  };
+  questions: Array<{
+    id: string;
+    orderIndex: number;
+    prompt: string;
+    options: string[];
+    marks: number;
+    imageUrl: string | null;
+  }>;
+  savedAnswers: Record<string, number | null>;
+  photos?: SubjectivePhotoDto[];
+  resultStatus: 'IN_PROGRESS' | 'PENDING' | 'PUBLISHED' | 'NOT_ATTEMPTED';
+  result: StudentResultSummaryDto | null;
+}
+
 export interface SubjectDto {
   id: string;
   name: string;
@@ -287,6 +590,7 @@ export interface BatchDto {
   name: string;
   code: string;
   type: BatchType;
+  examTrack?: ExamTrack;
   status: BatchStatus;
   academicYear: string | null;
   description: string | null;
@@ -365,6 +669,408 @@ export interface AuthTokensResponse {
   accessTokenExpiresIn: number;
   sessionExpiresAt: string;
   user: UserDto;
+}
+
+export type PaymentMethod = 'CASH' | 'UPI' | 'BANK_TRANSFER' | 'CHEQUE';
+export type LedgerEntryKind = 'PAYMENT' | 'REVERSAL';
+export type ReceiptStatus = 'ISSUED' | 'REVERSED';
+export type InstalmentStatus = 'PAID' | 'PARTIAL' | 'DUE' | 'OVERDUE';
+
+export interface InstituteSettingsDto {
+  id: string;
+  instituteName: string;
+  address: string;
+  phone1: string;
+  phone2: string | null;
+  gstNumber: string | null;
+  updatedAt?: string;
+}
+
+export interface CourseFeePlanItemDto {
+  courseId: string;
+  courseTitle: string;
+  courseStatus: CourseStatus;
+  subject: { id: string; name: string };
+  feePlan: {
+    id: string;
+    totalFeePaise: number;
+    instalmentCount: number;
+    dueDayOfMonth: number;
+    updatedAt: string;
+  } | null;
+}
+
+export interface FeeStudentCandidateDto {
+  id: string;
+  loginId: string;
+  name: string;
+  phone: string | null;
+  activeBatches: Array<{
+    batchId: string;
+    name: string;
+    code: string;
+    type: BatchType;
+  }>;
+  suggestedCourses: Array<{
+    courseId: string;
+    courseTitle: string;
+    batchName: string;
+    batchCode: string;
+    hasFeeAccount: boolean;
+    feePlan: {
+      totalFeePaise: number;
+      instalmentCount: number;
+      dueDayOfMonth: number;
+    } | null;
+  }>;
+}
+
+export interface FeeInstalmentDto {
+  id: string;
+  instalmentNumber: number;
+  dueDate: string;
+  amountPaise: number;
+  paidPaise: number;
+  unpaidPaise: number;
+  status: InstalmentStatus;
+}
+
+export interface FeeLedgerEntryDto {
+  id: string;
+  kind: LedgerEntryKind;
+  amountPaise: number;
+  method: PaymentMethod;
+  paymentDate: string;
+  reference: string | null;
+  note: string | null;
+  reversedPaymentId: string | null;
+  reversalReason: string | null;
+  isReversed: boolean;
+  balanceAfterPaise: number;
+  actorUserId: string;
+  actorRole: Role;
+  actorName: string;
+  actorLoginId: string;
+  receipt: { id: string; receiptNumber: string; status: ReceiptStatus } | null;
+  createdAt: string;
+}
+
+export interface FeeReceiptDto {
+  id: string;
+  receiptNumber: string;
+  financialYear: string;
+  sequenceNumber?: number;
+  feeAccountId?: string;
+  paymentEntryId: string;
+  status: ReceiptStatus;
+  reversedAt: string | null;
+  reversalReason: string | null;
+  studentName?: string;
+  studentLoginId?: string;
+  courseTitle?: string;
+  amountPaise: number;
+  method: PaymentMethod;
+  paymentDate: string;
+  reference: string | null;
+  balanceAfterPaise: number;
+  receivedByName: string;
+  receivedByLoginId: string;
+  receivedByRole: Role;
+  createdAt: string;
+  institute?: {
+    instituteName: string;
+    address: string;
+    phone1: string;
+    phone2: string | null;
+    gstNumber: string | null;
+  };
+}
+
+export interface FeeAccountDto {
+  id: string;
+  student: {
+    id: string;
+    loginId: string;
+    name: string;
+    phone: string | null;
+    batches: Array<{ id: string; name: string; code: string; type: BatchType }>;
+  };
+  course: { id: string; title: string };
+  startMonth: string;
+  totalFeePaise: number;
+  paidPaise: number;
+  outstandingPaise: number;
+  instalmentCount: number;
+  dueDayOfMonth: number;
+  nextDueDate: string | null;
+  instalments: FeeInstalmentDto[];
+  ledgerEntries: FeeLedgerEntryDto[];
+  receipts: FeeReceiptDto[];
+  createdAt: string;
+}
+
+export interface FeeFollowUpListsDto {
+  todayIst: string;
+  dueInNext7Days: Array<{
+    instalmentId: string;
+    instalmentNumber: number;
+    feeAccountId: string;
+    dueDate: string;
+    amountPaise: number;
+    paidPaise: number;
+    unpaidPaise: number;
+    status: InstalmentStatus;
+    daysUntilDue: number;
+    student: {
+      id: string;
+      loginId: string;
+      name: string;
+      phone: string | null;
+      batches: Array<{ id: string; name: string; code: string; type: string }>;
+    };
+    course: { id: string; title: string };
+  }>;
+  overdue: Array<{
+    instalmentId: string;
+    instalmentNumber: number;
+    feeAccountId: string;
+    dueDate: string;
+    amountPaise: number;
+    paidPaise: number;
+    unpaidPaise: number;
+    status: InstalmentStatus;
+    daysOverdue: number;
+    student: {
+      id: string;
+      loginId: string;
+      name: string;
+      phone: string | null;
+      batches: Array<{ id: string; name: string; code: string; type: string }>;
+    };
+    course: { id: string; title: string };
+  }>;
+}
+
+export interface StudentFeesViewDto {
+  todayIst: string;
+  summary: {
+    totalFeePaise: number;
+    totalPaidPaise: number;
+    totalOutstandingPaise: number;
+  };
+  activeWarnings: Array<{
+    instalmentId: string;
+    courseTitle: string;
+    instalmentNumber: number;
+    dueDate: string;
+    unpaidPaise: number;
+    kind: 'UPCOMING_WITHIN_5_DAYS' | 'DUE_TODAY' | 'OVERDUE';
+    message: string;
+  }>;
+  reminders: Array<{
+    id: string;
+    feeAccountId: string;
+    instalmentId: string;
+    triggerKind: string;
+    triggerDateIst: string;
+    dueDate: string;
+    unpaidPaise: number;
+    message: string;
+    createdAt: string;
+  }>;
+  accounts: FeeAccountDto[];
+}
+
+export type PlannerTopicLevel = 'WEAK' | 'OK' | 'STRONG';
+export type PlannerTaskStatus = 'PENDING' | 'COMPLETED' | 'SKIPPED';
+export type RecommendationStatus = 'PENDING' | 'APPROVED' | 'DECLINED';
+
+export interface RankerWeekSummaryDto {
+  id: string;
+  weekStartDate: string;
+  weekEndDate: string;
+  goalText: string | null;
+  nextTestDate: string | null;
+  createdAt: string;
+}
+
+export interface RankerCheckInDto {
+  id: string;
+  studentUserId: string;
+  weekStartDate: string;
+  weekEndDate: string;
+  monHours: number;
+  tueHours: number;
+  wedHours: number;
+  thuHours: number;
+  friHours: number;
+  satHours: number;
+  sunHours: number;
+  totalAvailableHours: number;
+  totalAvailableMinutes: number;
+  goalText: string | null;
+  nextTestDate: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RankerTopicDto {
+  id: string;
+  sortOrder: number;
+  topicName: string;
+  level: PlannerTopicLevel;
+  note: string | null;
+}
+
+export interface RankerTaskHistoryDto {
+  id: string;
+  action: string;
+  fromStatus: PlannerTaskStatus | null;
+  toStatus: PlannerTaskStatus;
+  fromDayIndex: number | null;
+  toDayIndex: number;
+  fromDurationMinutes: number | null;
+  toDurationMinutes: number;
+  fromTopicName: string | null;
+  toTopicName: string;
+  createdAt: string;
+}
+
+export interface RankerPlanTaskDto {
+  id: string;
+  topicId: string | null;
+  dayIndex: number;
+  dayLabel: string;
+  dateIst: string;
+  sortOrder: number;
+  topicName: string;
+  level: PlannerTopicLevel;
+  durationMinutes: number;
+  plannedMinutes: number;
+  isRevision: boolean;
+  reasonText: string;
+  status: PlannerTaskStatus;
+  completedAt: string | null;
+  skippedAt: string | null;
+  history: RankerTaskHistoryDto[];
+}
+
+export interface RankerDailyBreakdownDto {
+  dayIndex: number;
+  dayLabel: string;
+  dateIst: string;
+  isToday: boolean;
+  availableHours: number;
+  availableMinutes: number;
+  plannedMinutes: number;
+  completedMinutes: number;
+  skippedMinutes: number;
+  pendingMinutes: number;
+  taskCount: number;
+  completedCount: number;
+  skippedCount: number;
+  completionPercentage: number;
+}
+
+export interface RankerTopicProgressDto {
+  topicId: string | null;
+  topicName: string;
+  level: PlannerTopicLevel;
+  note: string | null;
+  plannedMinutes: number;
+  completedMinutes: number;
+  skippedMinutes: number;
+  pendingMinutes: number;
+  taskCount: number;
+  completedCount: number;
+  skippedCount: number;
+  completionPercentage: number;
+}
+
+export interface RankerWeeklyPlanBundleDto {
+  student?: { id: string; name: string; loginId: string };
+  checkIn: RankerCheckInDto;
+  topics: RankerTopicDto[];
+  tasks: RankerPlanTaskDto[];
+  liveProgress: {
+    todayIst: string;
+    todayTasks: Array<{
+      id: string;
+      dayIndex: number;
+      dateIst: string;
+      topicName: string;
+      level: PlannerTopicLevel;
+      durationMinutes: number;
+      isRevision: boolean;
+      reasonText: string;
+      status: PlannerTaskStatus;
+    }>;
+    dailyPlannedVsCompleted: RankerDailyBreakdownDto[];
+    topicCompletion: RankerTopicProgressDto[];
+    overallCompletionPercentage: number;
+  };
+  report: {
+    weekStartDate: string;
+    weekEndDate: string;
+    overall: {
+      plannedMinutes: number;
+      completedMinutes: number;
+      skippedMinutes: number;
+      pendingMinutes: number;
+      totalTaskCount: number;
+      completedTaskCount: number;
+      skippedCount: number;
+      pendingTaskCount: number;
+      completionPercentage: number;
+    };
+    perTopic: RankerTopicProgressDto[];
+    dailyBreakdown: RankerDailyBreakdownDto[];
+  };
+}
+
+export interface RankerCandidateDto {
+  studentUserId: string;
+  studentName: string;
+  studentLoginId: string;
+  averagePercentage: number;
+  publishedResultCount: number;
+  isInRankerBatch: boolean;
+  batches: Array<{
+    id: string;
+    name: string;
+    code: string;
+    type: BatchType;
+    examTrack: ExamTrack;
+  }>;
+  recommendations: Array<{
+    id: string;
+    status: RecommendationStatus;
+    note: string;
+    decisionNote: string | null;
+    createdAt: string;
+    teacher: { id: string; name: string; loginId: string };
+  }>;
+}
+
+export interface RankerRecommendationDto {
+  id: string;
+  studentUserId: string;
+  teacherUserId: string;
+  batchId: string | null;
+  note: string;
+  averagePercentage: number;
+  publishedResultCount: number;
+  currentAveragePercentage?: number;
+  currentPublishedResultCount?: number;
+  status: RecommendationStatus;
+  decidedByUserId: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  createdAt: string;
+  student: { id: string; name: string; loginId: string };
+  teacher: { id: string; name: string; loginId: string };
+  batch: { id: string; name: string; code: string; type: BatchType } | null;
+  decidedBy: { id: string; name: string; loginId: string } | null;
 }
 
 export interface ApiEnvelope<T> {

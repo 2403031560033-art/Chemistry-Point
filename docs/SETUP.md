@@ -63,3 +63,33 @@ Behaviour:
 3. Sets `mustChangePassword = true`.
 4. Immediately revokes all active sessions of that admin (`revokedReason = ADMIN_RECOVERY`).
 5. Appends an `ADMIN_RECOVERY_CLI` row to `AuditLog`.
+
+## 6. Starting the API Server, Frontend & Repeatable BullMQ Background Jobs
+CoachingOS runs three repeatable BullMQ background jobs backed by Redis:
+1. **`assessment-auto-submit`** (scheduler ID `assessment-auto-submit-every-1m`, runs every 60s) — auto-submits expired `IN_PROGRESS` test/subjective attempts.
+2. **`subjective-photo-cleanup`** (scheduler ID `subjective-photo-cleanup-daily`, runs every 24h) — deletes answer photos from private Supabase Storage 60 days after `resultsPublishedAt` (or 120 days after test `endAt` if results are never published).
+3. **`fee-reminder-queue`** (scheduler ID `fee-reminder-daily`, runs every 24h) — generates idempotent in-app fee reminders 5 days before an unpaid instalment's due date, on the due date, and every 7 days while overdue.
+
+### Exact start commands
+- **Start API server + embedded BullMQ workers (default single-process mode):**
+  ```bash
+  npm run dev -w backend
+  # Production build:
+  npm run build && npm run start -w backend
+  ```
+- **Start API server and standalone BullMQ worker as separate processes (optional two-process mode):**
+  ```bash
+  # Process 1 — API server without embedded workers:
+  DISABLE_EMBEDDED_WORKERS=true npm run start -w backend
+
+  # Process 2 — Standalone BullMQ worker:
+  npm run worker -w backend
+  ```
+- **Start frontend dev server:**
+  ```bash
+  npm run dev -w frontend
+  ```
+
+### Effect of a server or worker restart
+- Each repeatable schedule is registered via `queue.upsertJobScheduler(schedulerId, ...)` using a fixed deterministic `schedulerId`. On restart, BullMQ overwrites that single Redis scheduler key in place — **no duplicate repeatable schedules or duplicate jobs are created**.
+- Every job handler is also idempotent in PostgreSQL (`status = 'IN_PROGRESS'` conditional update for auto-submit; `deletedAt IS NULL` filter for photo cleanup; unique `(instalmentId, triggerDateIst)` constraint on `FeeReminder` for fee reminders), so a restart or retry **never creates duplicate reminders or double-grades attempts**.

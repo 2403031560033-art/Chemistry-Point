@@ -163,3 +163,97 @@ Error:
 | `GET` | `/api/v1/admin/classes/:id/joins` | `ADMIN` | Lists student join records for any class. |
 | `POST` | `/api/v1/teacher/classes/:id/publish-recording` | `TEACHER` | Body `{ title?, description?, durationMinutes? }` (`.strict()`). Publishes a `LIVE` class's stored YouTube video ID as a `RecordedLecture` for that batch (`CLASS_RECORDING_PUBLISHED` audit log; `403` if unassigned). |
 | `POST` | `/api/v1/admin/classes/:id/publish-recording` | `ADMIN` | Admin equivalent of publishing a `LIVE` class's recording as a `RecordedLecture`. |
+
+---
+
+## 7. Attendance & Batch Exam Track (Phase 5A: D-16b to D-16f)
+- **Batch `examTrack` (D-16b):** `POST /api/v1/admin/batches` and `PATCH /api/v1/admin/batches/:id` accept `examTrack: 'BOARDS' | 'JEE' | 'NEET'` (default `'BOARDS'`). `GET /api/v1/admin/batches` accepts `?examTrack=`. Admin-only.
+
+| Method | Path | Access | Description |
+|---|---|---|---|
+| `GET` | `/api/v1/teacher/classes/:id/attendance` | `TEACHER` | Read-only attendance sheet for an assigned batch's class (`403` if unassigned). Lists only `ACTIVE` students enrolled on/before the class IST date. For unsaved `LIVE` classes, returns `isPreFillSuggestion: true` and `suggestedStatus` (`PRESENT` if joined, `ABSENT` otherwise) without writing to DB; `OFFLINE` classes have `suggestedStatus: null`. |
+| `PUT` | `/api/v1/teacher/classes/:id/attendance` | `TEACHER` | Body `{ records: [{ studentUserId, status, note? }], correctionReason? }` (`.strict()`). Saves initial attendance (`ATTENDANCE_SAVED`) or updates saved records (requires `correctionReason`, creates `AttendanceCorrection`, writes `ATTENDANCE_CORRECTED`). |
+| `PATCH` | `/api/v1/teacher/attendance/:recordId` | `TEACHER` | Body `{ status, note?, reason }` (`.strict()`). Corrects a single saved attendance record in an assigned batch, preserving history in `AttendanceCorrection` and auditing `ATTENDANCE_CORRECTED`. |
+| `GET` | `/api/v1/teacher/attendance/export.csv` | `TEACHER` | Query `batchId?`, `classId?`, `from?`, `to?` (`YYYY-MM-DD` IST). Server-scoped to assigned batches (`403` on unassigned batch/class). Escapes CSV formula injection (`=`, `+`, `-`, `@`). |
+| `GET` | `/api/v1/admin/classes/:id/attendance` | `ADMIN` | Admin equivalent of attendance sheet retrieval. |
+| `PUT` | `/api/v1/admin/classes/:id/attendance` | `ADMIN` | Admin equivalent of attendance save/bulk correction. |
+| `PATCH` | `/api/v1/admin/attendance/:recordId` | `ADMIN` | Admin equivalent of single-record attendance correction. |
+| `GET` | `/api/v1/admin/attendance/export.csv` | `ADMIN` | Admin CSV export across all batches with formula-injection escaping (`ATTENDANCE_EXPORTED` audit log). |
+| `GET` | `/api/v1/student/attendance` | `STUDENT` | Query `batchId?` (`403` if not actively enrolled). Returns ONLY the student's own attendance records and simple per-batch attendance percentage (`(PRESENT + LATE) / totalClasses * 100`). |
+
+---
+
+## 8. MCQ Tests, Quizzes & Results (Phase 5B: D-28a to D-28c)
+| Method | Path | Access | Description |
+|---|---|---|---|
+| `POST` | `/api/v1/{admin,teacher}/assessments` | `ADMIN`, `TEACHER` | Create DRAFT `TEST` or `QUIZ` (teacher assigned batch only). Rejects `QUIZ` and negative marking on `BOARDS` batches (`400 QUIZ_NOT_ALLOWED_FOR_BOARDS` / `NEGATIVE_MARKING_NOT_ALLOWED`). Whole-number marks only. |
+| `GET` | `/api/v1/{admin,teacher}/assessments` | `ADMIN`, `TEACHER` | List assessments in scope (`?batchId=`, `?type=`, `?status=`). |
+| `GET` | `/api/v1/{admin,teacher}/assessments/:id` | `ADMIN`, `TEACHER` | Assessment detail including questions (with `correctOptionIndex`), `isLocked`, and `reattemptGrants`. |
+| `PATCH` | `/api/v1/{admin,teacher}/assessments/:id` | `ADMIN`, `TEACHER` | Edit metadata/marks (`400 ASSESSMENT_LOCKED` on marks change once any attempt exists). |
+| `POST` | `/api/v1/{admin,teacher}/assessments/:id/publish` | `ADMIN`, `TEACHER` | Publish DRAFT assessment (requires >= 1 question). |
+| `POST` | `/api/v1/{admin,teacher}/assessments/:id/close` | `ADMIN`, `TEACHER` | Close a published assessment/quiz. |
+| `POST/PATCH/DELETE` | `/api/v1/{admin,teacher}/assessments/:id/questions(/:questionId)` | `ADMIN`, `TEACHER` | Add/edit/delete single-correct MCQ questions (`400 ASSESSMENT_LOCKED` once any attempt exists). |
+| `POST` | `/api/v1/{admin,teacher}/assessments/:id/questions/:questionId/image` | `ADMIN`, `TEACHER` | Upload optional JPG/PNG diagram image (magic-byte validated, 5 MB max, stored under `assessments/` in private `SUPABASE_BUCKET_MATERIALS`). |
+| `POST` | `/api/v1/{admin,teacher}/assessments/:id/publish-results` | `ADMIN`, `TEACHER` | Lazily sweeps expired attempts and publishes `TEST` results manually (`ASSESSMENT_RESULTS_PUBLISHED` audit log). |
+| `POST` | `/api/v1/{admin,teacher}/assessments/:id/reattempt-grants` | `ADMIN`, `TEACHER` | Grant a re-attempt for a specific student with mandatory `reason` and window (default 24h); keeps old attempt and audit-logs `ASSESSMENT_REATTEMPT_GRANTED`. |
+| `GET` | `/api/v1/{admin,teacher}/assessments/:id/results` | `ADMIN`, `TEACHER` | Scoped results table sorted by `totalMarks desc` (including `NOT_ATTEMPTED` students). |
+| `GET` | `/api/v1/{admin,teacher}/assessments/:id/results.csv` | `ADMIN`, `TEACHER` | Server-scoped CSV export with formula-injection escaping (`=`, `+`, `-`, `@`). |
+| `GET` | `/api/v1/student/assessments` | `STUDENT` | Lists published/closed assessments of active batches (never `DRAFT`). Returns own `resultStatus` (`NOT_ATTEMPTED`/`IN_PROGRESS`/`PENDING`/`PUBLISHED`) and own `myResult` (marks & counts only; never `correctOptionIndex`, `isCorrect`, rank, or other students). |
+| `POST` | `/api/v1/student/assessments/:id/start` | `STUDENT` | Starts or resumes an attempt using server time (`400 ASSESSMENT_NOT_OPEN` before start, `400 ATTEMPT_DEADLINE_PASSED` after end, `409 ATTEMPT_ALREADY_EXISTS` without active re-attempt grant). Returns sanitized questions + 5-min signed diagram URLs. |
+| `GET` | `/api/v1/student/attempts/:attemptId` | `STUDENT` | Reads/resumes own attempt (`403` for other students); lazily auto-submits if deadline passed. |
+| `PUT` | `/api/v1/student/attempts/:attemptId/answers` | `STUDENT` | Autosaves selected options during `IN_PROGRESS`; auto-submits & returns `400 ATTEMPT_DEADLINE_PASSED` if past deadline. |
+| `POST` | `/api/v1/student/attempts/:attemptId/submit` | `STUDENT` | Submits and grades attempt (refuses after deadline with `400 ATTEMPT_DEADLINE_PASSED` after auto-submitting). |
+
+---
+
+## 9. Subjective Image-Answer Tests & Manual Grading (Phase 5C: D-28d to D-28f)
+- `POST /api/v1/{admin,teacher}/assessments` also accepts `type: 'SUBJECTIVE'` (any batch including `BOARDS`; negative marking rejected; requires `startAt` + `durationMinutes`; automatic 15-minute upload grace period).
+- `POST /api/v1/{admin,teacher}/assessments/:id/publish-results` refuses (`400 UNGRADED_ATTEMPTS_EXIST`) for `SUBJECTIVE` tests while any submitted attempt with >= 1 photo is ungraded. Attempts with 0 photos are marked `NOT_ATTEMPTED` (0 marks, no grading needed).
+
+| Method | Path | Access | Description |
+|---|---|---|---|
+| `POST` | `/api/v1/{admin,teacher}/assessments/:id/subjective-questions` | `ADMIN`, `TEACHER` | Adds a subjective question (`prompt`, `maxMarks`, optional `modelAnswer` & `markingChecklist` — teacher/Admin only, NEVER returned to students). Locked after first attempt. |
+| `PATCH` | `/api/v1/{admin,teacher}/assessments/:id/subjective-questions/:questionId` | `ADMIN`, `TEACHER` | Updates a subjective question before the first attempt. |
+| `POST` | `/api/v1/student/attempts/:attemptId/questions/:questionId/photos` | `STUDENT` | Multipart upload (`file` field) of a handwritten answer photo. Magic-byte JPG/PNG only, 5 MB max, up to 4 active photos per question (`400 PHOTO_LIMIT_EXCEEDED`). Stored in private `SUPABASE_BUCKET_MATERIALS` under `answer-sheets/`. Flags `isLateUpload = true` during the 15-minute grace period; refuses (`400 ATTEMPT_DEADLINE_PASSED`) and auto-closes after grace ends. |
+| `DELETE` | `/api/v1/student/attempts/:attemptId/photos/:photoId` | `STUDENT` | Deletes own answer photo before grace ends (allows replacing photos). |
+| `GET` | `/api/v1/answer-photos/:photoId/access` | `ADMIN`, `TEACHER`, `STUDENT` | Issues a 5-minute (`300s`) signed download URL after strict scope check (student own photo only, teacher assigned batch only, Admin all; `403` otherwise, `404` if deleted/cleaned up). |
+| `GET` | `/api/v1/{admin,teacher}/assessments/:id/grading/:attemptId` | `ADMIN`, `TEACHER` | Returns per-question manual grading sheet with 5-minute signed student photo URLs, `isLateUpload` flags, `modelAnswer`, `markingChecklist`, and saved grades. |
+| `PUT` | `/api/v1/{admin,teacher}/assessments/:id/grading/:attemptId/questions/:questionId` | `ADMIN`, `TEACHER` | Body `{ marksAwarded, comment? }`. Enforces whole-number `0..maxMarks`, recomputes attempt `totalMarks` & `isGraded`, and audit-logs `SUBJECTIVE_GRADE_SAVED`. |
+
+---
+
+## 10. Fees, Manual Payments, Sequential FY Receipts, In-App Reminders & Manager Role (Phase 6: D-39b, D-31a–c, D-25, D-36)
+| Method | Path | Access | Description |
+|---|---|---|---|
+| `POST` | `/api/v1/admin/managers` | `ADMIN` | Creates a `MANAGER` account (ID + temp password, `mustChangePassword = true`, single active session, `MANAGER_CREATED` audit log). |
+| `GET/PATCH` | `/api/v1/admin/managers(/:id)` | `ADMIN` | Lists/views/edits Manager accounts (`MANAGER_UPDATED` audit log). |
+| `PATCH` | `/api/v1/admin/managers/:id/status` | `ADMIN` | Sets status (`ACTIVE`/`INACTIVE`/`ARCHIVED`), revokes sessions when deactivated/archived (`MANAGER_STATUS_CHANGED` audit log). |
+| `POST` | `/api/v1/admin/managers/:id/reset-password` | `ADMIN` | Resets Manager password, forces password change on next sign-in, revokes sessions (`ADMIN_PASSWORD_RESET` audit log). |
+| `GET/PUT` | `/api/v1/admin/settings` | `ADMIN` | Reads/updates singleton `InstituteSettings` (`Chemistry Point`, Jhansi address, phones `9336366995` & `8924078524`, optional `gstNumber`; `INSTITUTE_SETTINGS_UPDATED` audit log). Manager refused (`403`). |
+| `PUT` | `/api/v1/admin/courses/:courseId/fee-plan` | `ADMIN` | Sets/updates course fee plan (`totalFeePaise`, `instalmentCount`, `dueDayOfMonth` `1..28`; `COURSE_FEE_PLAN_SAVED` audit log). Does not alter existing `FeeAccount` snapshots. Manager refused (`403`). |
+| `GET` | `/api/v1/fees/plans` | `ADMIN`, `MANAGER` | Lists all active courses with their current `CourseFeePlan`. |
+| `GET` | `/api/v1/fees/students` | `ADMIN`, `MANAGER` | Lists active students with phone, active batches, and suggested courses from active non-Ranker (`NORMAL`) enrolments (`RANKER` batch enrolments create no fee). |
+| `POST` | `/api/v1/admin/fees/accounts` | `ADMIN` | Creates a `FeeAccount` snapshot (`studentUserId`, `courseId`, `startMonth` `YYYY-MM`) + equal monthly `FeeInstalment` rows (leftover paise on 1st instalment; `FEE_ACCOUNT_CREATED` audit log). Refuses Ranker-only courses (`400 RANKER_COURSE_NO_FEE`). Manager refused (`403`). |
+| `PUT` | `/api/v1/admin/fees/accounts/:accountId/instalments` | `ADMIN` | Edits instalment amounts/due dates; enforces sum == `totalFeePaise` (`400 INSTALMENT_SUM_MISMATCH`) and `amountPaise >= paidPaise` (`FEE_INSTALMENT_UPDATED` audit log). Manager refused (`403`). |
+| `GET` | `/api/v1/fees/accounts(/:accountId)` | `ADMIN`, `MANAGER` | Lists/views fee accounts with server-derived `paidPaise`, `outstandingPaise`, instalment statuses (`PAID`, `PARTIAL`, `DUE`, `OVERDUE`), append-only ledger entries, and receipts. |
+| `GET` | `/api/v1/fees/lists` | `ADMIN`, `MANAGER` | Returns `dueInNext7Days` and `overdue` instalment lists with student name, ID, course, batch, due date, unpaid amount, and phone. |
+| `POST` | `/api/v1/fees/accounts/:accountId/payments` | `ADMIN`, `MANAGER` | Records an append-only `PAYMENT` entry (`amountPaise > 0`, method `CASH`/`UPI`/`BANK_TRANSFER`/`CHEQUE`, `paymentDate` not in future in IST, `idempotencyKey`). Locks `FeeAccount` (`SELECT ... FOR UPDATE`), allocates to oldest unpaid instalments first, refuses overpayment (`400 OVERPAYMENT_NOT_ALLOWED`), issues sequential FY receipt (`CP/2026-27/0001`), and writes `FEE_PAYMENT_RECORDED` (with `actorRole`) & `FEE_RECEIPT_ISSUED`. |
+| `POST` | `/api/v1/admin/fees/payments/:paymentId/reverse` | `ADMIN` | Reverses a payment with mandatory `reason`: appends a `REVERSAL` ledger entry, undoes allocations with offsetting rows, marks receipt `REVERSED` (remains visible), and audit-logs `FEE_PAYMENT_REVERSED`. Manager refused (`403`). |
+| `GET` | `/api/v1/fees/receipts/:receiptId` | `ADMIN`, `MANAGER`, `STUDENT` | Returns printable receipt data + `InstituteSettings` (shows `gstNumber` only if set). Students can view only their own receipts (`403` for another student's receipt). |
+| `GET` | `/api/v1/student/fees` | `STUDENT` | Returns student's own fee accounts, instalment schedule, payment history, receipts, and in-app reminders/warnings (never blocks login). |
+
+---
+
+## 11. Ranker Batch Weekly Planner, Progress Tracking, Weekly Report, Candidates & Teacher Recommendations (Phase 7A: D-32a–c, D-33b, D-30b)
+| Method | Path | Access | Description |
+|---|---|---|---|
+| `GET` | `/api/v1/student/planner/weeks` | `STUDENT` (Active Ranker Batch only) | Lists student's weekly check-in weeks + current Monday–Sunday in IST (`403 RANKER_ONLY_FEATURE` if student does not have an active enrolment in an active `RANKER` batch). |
+| `POST` | `/api/v1/student/planner/check-ins` | `STUDENT` (Active Ranker Batch only) | Submits weekly check-in (`monHours..sunHours` `0..16`, `1..30` student-typed topics with `WEAK`/`OK`/`STRONG` & optional `note`, optional `goalText` max 500 chars, optional `nextTestDate`). Normalizes `weekStartDate` to Monday in IST, enforces 1 check-in per student per week (`409 CHECKIN_ALREADY_EXISTS`), generates deterministic study blocks (`30`/`45`/`60` min, `WEAK=3`/`OK=2`/`STRONG=1`, max 2 blocks/topic/day, end-of-week `STRONG` revision), and audit-logs `RANKER_CHECKIN_SUBMITTED`. |
+| `GET` | `/api/v1/student/planner/weeks/:weekStartDate` | `STUDENT` (Active Ranker Batch only) | Returns check-in, topics, tasks with status history, live progress tracking (today's tasks, daily planned vs completed minutes, per-topic completion %, overall weekly completion %), and calculated weekly report. |
+| `PATCH` | `/api/v1/student/planner/tasks/:id` | `STUDENT` (Active Ranker Batch only) | Updates own task (`status`: `PENDING`/`COMPLETED`/`SKIPPED`, `durationMinutes` in 15-min increments, `topicName`, `dayIndex` `0..6` within same week). Enforces 16-hour (`960` min) daily cap (`400 DAY_LIMIT_EXCEEDED`), appends `RankerTaskHistory`, and audit-logs `RANKER_TASK_UPDATED`. Teachers/Admin cannot edit a student's plan (`403`). |
+| `GET` | `/api/v1/ranker/students/:studentUserId/weeks` | `ADMIN`, `TEACHER`, `STUDENT` | Lists weekly check-in weeks for `studentUserId` (Student: self + active Ranker enrolment only; Teacher: assigned to an active Ranker batch of that student; Admin: any student including historical data after leaving Ranker batch; Manager & others: `403`). |
+| `GET` | `/api/v1/ranker/students/:studentUserId/report` | `ADMIN`, `TEACHER`, `STUDENT` | Server-calculated weekly report (`?weekStartDate=YYYY-MM-DD`): overall & per-topic planned vs completed minutes, skipped count, completion %, and daily breakdown. Same visibility rules as `/weeks`. |
+| `GET` | `/api/v1/ranker/candidates` | `ADMIN`, `TEACHER` | Staff-only Ranker candidates list (`?batchId=`), sorted by average percentage over **PUBLISHED** assessment results (`assessment.resultsPublished === true`), with `publishedResultCount` (safe `0%` when `0` results, no division by zero). Teacher sees only students of assigned batches (`403` on unassigned `batchId`). Students & Manager get `403`. |
+| `POST` | `/api/v1/teacher/ranker/recommendations` | `TEACHER` | Recommends an assigned student for the Ranker Batch with a required `note` (`1..1000` chars), snapshotting `averagePercentage` and `publishedResultCount`, and audit-logging `RANKER_RECOMMENDATION_CREATED`. |
+| `GET` | `/api/v1/ranker/recommendations` | `ADMIN`, `TEACHER` | Admin sees all recommendations; Teacher sees own submitted recommendations and their status (`PENDING`, `APPROVED`, `DECLINED`). Students & Manager get `403`. |
+| `PATCH` | `/api/v1/admin/ranker/recommendations/:id/decision` | `ADMIN` | Sets recommendation `status` to `APPROVED` or `DECLINED` with optional `decisionNote` (`APPROVED` does not auto-enrol) and audit-logs `RANKER_RECOMMENDATION_DECIDED`. Teacher gets `403`. |

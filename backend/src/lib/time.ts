@@ -51,3 +51,8 @@ export function formatIstDateTimeLocal(utc: Date): string {
   const ist = new Date(utc.getTime() + IST_OFFSET_MS);
   return ist.toISOString().slice(0, 16);
 }
+
+/** Return the "YYYY-MM-DD" calendar date in Asia/Kolkata (IST) for a given UTC Date. */
+export function getIstDateString(referenceUtc: Date = new Date()): string {
+  return getIstDayBoundsUtc(referenceUtc).istDate;
+}

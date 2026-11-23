@@ -17,7 +17,7 @@ import {
 
 const ADMIN_ONLY = access(['ADMIN']);
 
-const roleEnum = z.enum(['ADMIN', 'TEACHER', 'STUDENT']);
+const roleEnum = z.enum(['ADMIN', 'MANAGER', 'TEACHER', 'STUDENT']);
 const statusEnum = z.enum(['ACTIVE', 'INACTIVE', 'ARCHIVED']);
 
 // .strict(): unknown fields (e.g. status, passwordHash, mustChangePassword) are rejected - no mass assignment.

@@ -12,6 +12,7 @@ import {
   type StudyMaterialDto,
   type TeacherDto,
 } from '../../lib/api/types';
+import { AttendanceSheetModal } from '../attendance/AttendanceSheetModal';
 
 export function formatIstSchedule(iso: string): string {
   try {
@@ -36,6 +37,7 @@ export function AdminClassesPage() {
   const [activeTab, setActiveTab] = useState<'classes' | 'materials' | 'lectures'>('classes');
   const [banner, setBanner] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
   const [filterBatchId, setFilterBatchId] = useState('');
+  const [attendanceClassId, setAttendanceClassId] = useState<string | null>(null);
 
   // Create Class modal state
   const [showCreateClass, setShowCreateClass] = useState(false);
@@ -45,8 +47,12 @@ export function AdminClassesPage() {
   const [clsTitle, setClsTitle] = useState('');
   const [clsDescription, setClsDescription] = useState('');
   const [clsType, setClsType] = useState<ClassType>('LIVE');
-  const [clsStart, setClsStart] = useState('2026-11-20T10:00');
-  const [clsEnd, setClsEnd] = useState('2026-11-20T11:30');
+  const [clsStart, setClsStart] = useState(
+    () => `${new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10)}T10:00`,
+  );
+  const [clsEnd, setClsEnd] = useState(
+    () => `${new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10)}T11:30`,
+  );
   const [clsYoutubeUrl, setClsYoutubeUrl] = useState('');
   const [clsIsPublished, setClsIsPublished] = useState(false);
   const [clsOverrideConflicts, setClsOverrideConflicts] = useState(false);
@@ -562,6 +568,13 @@ export function AdminClassesPage() {
                         ) : null}
                         <button
                           type="button"
+                          onClick={() => setAttendanceClassId(c.id)}
+                          className="rounded-lg bg-brand-blue-pale px-2.5 py-1 text-xs font-bold text-brand-text hover:bg-brand-blue"
+                        >
+                          Attendance
+                        </button>
+                        <button
+                          type="button"
                           onClick={() =>
                             toggleClassPublishMutation.mutate({
                               id: c.id,
@@ -723,6 +736,14 @@ export function AdminClassesPage() {
       ) : null}
 
       {/* Schedule Class Modal */}
+      {attendanceClassId ? (
+        <AttendanceSheetModal
+          mode="admin"
+          classId={attendanceClassId}
+          onClose={() => setAttendanceClassId(null)}
+        />
+      ) : null}
+
       {showCreateClass ? (
         <div
           role="dialog"

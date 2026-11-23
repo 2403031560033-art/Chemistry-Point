@@ -4,12 +4,14 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { apiRequest } from '../../lib/api/client';
+import { StaffRankerSection } from '../ranker/StaffRankerSection';
 import {
   ApiClientError,
   type BatchDto,
   type BatchStatus,
   type BatchType,
   type CourseDto,
+  type ExamTrack,
   type StudentDto,
   type TeacherDto,
 } from '../../lib/api/types';
@@ -23,6 +25,7 @@ const batchFormSchema = z.object({
     .trim()
     .regex(BATCH_CODE_REGEX, 'Code must be 2–32 chars (letters, digits, dot, underscore or hyphen).'),
   type: z.enum(['NORMAL', 'RANKER']),
+  examTrack: z.enum(['BOARDS', 'JEE', 'NEET']),
   academicYear: z.string().trim().max(32).optional().or(z.literal('')),
   description: z.string().trim().max(1000).optional().or(z.literal('')),
   startDate: z.string().optional().or(z.literal('')),
@@ -49,6 +52,7 @@ export function AdminBatchesPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<BatchStatus | 'DEFAULT'>('DEFAULT');
   const [typeFilter, setTypeFilter] = useState<BatchType | 'ALL'>('ALL');
+  const [examTrackFilter, setExamTrackFilter] = useState<ExamTrack | 'ALL'>('ALL');
   const [sortBy, setSortBy] = useState<'createdAt' | 'name' | 'code'>('createdAt');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
@@ -60,7 +64,7 @@ export function AdminBatchesPage() {
   const [enrolReason, setEnrolReason] = useState('');
 
   const batchesQuery = useQuery({
-    queryKey: ['admin', 'batches', { search, statusFilter, typeFilter, sortBy, sortOrder }],
+    queryKey: ['admin', 'batches', { search, statusFilter, typeFilter, examTrackFilter, sortBy, sortOrder }],
     queryFn: async () => {
       const params = new URLSearchParams({
         page: '1',
@@ -71,6 +75,7 @@ export function AdminBatchesPage() {
       if (search.trim()) params.set('q', search.trim());
       if (statusFilter !== 'DEFAULT') params.set('status', statusFilter);
       if (typeFilter !== 'ALL') params.set('type', typeFilter);
+      if (examTrackFilter !== 'ALL') params.set('examTrack', examTrackFilter);
       const { data, meta } = await apiRequest<BatchDto[]>(`/admin/batches?${params.toString()}`);
       return { items: data, total: Number(meta.total ?? data.length) };
     },
@@ -115,6 +120,7 @@ export function AdminBatchesPage() {
       name: '',
       code: '',
       type: 'NORMAL',
+      examTrack: 'BOARDS',
       academicYear: '',
       description: '',
       startDate: '',
@@ -134,6 +140,7 @@ export function AdminBatchesPage() {
           name: values.name,
           code: values.code,
           type: values.type,
+          examTrack: values.examTrack,
           academicYear: values.academicYear || null,
           description: values.description || null,
           startDate: values.startDate || null,
@@ -150,6 +157,7 @@ export function AdminBatchesPage() {
         name: '',
         code: '',
         type: 'NORMAL',
+        examTrack: 'BOARDS',
         academicYear: '',
         description: '',
         startDate: '',
@@ -175,6 +183,7 @@ export function AdminBatchesPage() {
           name: values.name,
           code: values.code,
           type: values.type,
+          examTrack: values.examTrack,
           academicYear: values.academicYear || null,
           description: values.description || null,
           startDate: values.startDate || null,
@@ -398,6 +407,21 @@ export function AdminBatchesPage() {
             </div>
 
             <div>
+              <label htmlFor="batch-exam-track" className="block text-xs font-semibold text-brand-text">
+                Exam track
+              </label>
+              <select
+                id="batch-exam-track"
+                className="mt-1 w-full rounded-xl border border-brand-border bg-white px-3 py-2 text-sm text-brand-text"
+                {...createForm.register('examTrack')}
+              >
+                <option value="BOARDS">BOARDS</option>
+                <option value="JEE">JEE</option>
+                <option value="NEET">NEET</option>
+              </select>
+            </div>
+
+            <div>
               <label htmlFor="batch-year" className="block text-xs font-semibold text-brand-text">
                 Academic year (optional)
               </label>
@@ -547,6 +571,18 @@ export function AdminBatchesPage() {
           </select>
 
           <select
+            aria-label="Filter batches by exam track"
+            value={examTrackFilter}
+            onChange={(e) => setExamTrackFilter(e.target.value as ExamTrack | 'ALL')}
+            className="rounded-xl border border-brand-border bg-white px-3 py-2 text-sm text-brand-text"
+          >
+            <option value="ALL">All exam tracks</option>
+            <option value="BOARDS">BOARDS</option>
+            <option value="JEE">JEE</option>
+            <option value="NEET">NEET</option>
+          </select>
+
+          <select
             aria-label="Filter batches by status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as BatchStatus | 'DEFAULT')}
@@ -619,6 +655,9 @@ export function AdminBatchesPage() {
                       >
                         {b.type}
                       </span>
+                      <span className="ml-1.5 rounded-full border border-brand-border bg-white px-2 py-0.5 text-[11px] font-bold text-brand-brown">
+                        {b.examTrack ?? 'BOARDS'}
+                      </span>
                     </td>
                     <td className="py-3 pr-4 text-xs text-brand-muted">
                       {b.courses.length > 0 ? b.courses.map((c) => c.title).join(', ') : '—'}
@@ -661,6 +700,7 @@ export function AdminBatchesPage() {
                               name: b.name,
                               code: b.code,
                               type: b.type,
+                              examTrack: b.examTrack ?? 'BOARDS',
                               academicYear: b.academicYear ?? '',
                               description: b.description ?? '',
                               startDate: b.startDate ?? '',
@@ -983,6 +1023,20 @@ export function AdminBatchesPage() {
                 </select>
               </div>
               <div>
+                <label htmlFor="edit-batch-exam-track" className="block text-xs font-semibold text-brand-text">
+                  Exam track
+                </label>
+                <select
+                  id="edit-batch-exam-track"
+                  className="mt-1 w-full rounded-xl border border-brand-border bg-white px-3 py-2 text-sm text-brand-text"
+                  {...editForm.register('examTrack')}
+                >
+                  <option value="BOARDS">BOARDS</option>
+                  <option value="JEE">JEE</option>
+                  <option value="NEET">NEET</option>
+                </select>
+              </div>
+              <div>
                 <label htmlFor="edit-batch-year" className="block text-xs font-semibold text-brand-text">
                   Academic year
                 </label>
@@ -1013,6 +1067,8 @@ export function AdminBatchesPage() {
           </div>
         </div>
       ) : null}
+      {/* Phase 7A: Ranker Batch Candidates, Recommendations & Student Weekly Reports */}
+      <StaffRankerSection mode="admin" batches={batchesQuery.data?.items ?? []} />
     </div>
   );
 }

@@ -1,19 +1,38 @@
+import { useQuery } from '@tanstack/react-query';
 import { NavLink, Outlet } from 'react-router-dom';
+import { apiRequest } from '../lib/api/client';
+import type { BatchDto } from '../lib/api/types';
 import { useAuth } from '../lib/auth/AuthContext';
 
 /**
  * Student mobile-first shell (`coachingos_student_mockup.png`) with bottom navigation.
- * Working Phase 1–3 pages appear in navigation (Home, Courses, Schedule & Notes, Profile; D-30).
+ * Working Phase 1–7A pages appear in navigation (Home, Courses, Schedule & Notes, Planner [Ranker only], Profile; D-30, D-30b, D-32a).
  */
-const STUDENT_NAV = [
+const BASE_STUDENT_NAV = [
   { label: 'Home', to: '/student', end: true },
   { label: 'Courses', to: '/student/courses', end: false },
   { label: 'Schedule & Notes', to: '/student/schedule', end: false },
-  { label: 'Profile', to: '/student/profile', end: false },
 ];
 
 export function StudentShell() {
   const { user, logout } = useAuth();
+
+  const batchesQuery = useQuery({
+    queryKey: ['student', 'batches', 'nav-check'],
+    enabled: user?.role === 'STUDENT',
+    queryFn: async () => {
+      const { data } = await apiRequest<BatchDto[]>('/student/batches');
+      return data;
+    },
+  });
+
+  const isRankerStudent = (batchesQuery.data ?? []).some((b) => b.type === 'RANKER');
+
+  const navItems = [
+    ...BASE_STUDENT_NAV,
+    ...(isRankerStudent ? [{ label: 'Planner', to: '/student/planner', end: false }] : []),
+    { label: 'Profile', to: '/student/profile', end: false },
+  ];
 
   return (
     <div className="min-h-screen bg-brand-beige pb-20 text-brand-text">
@@ -24,6 +43,11 @@ export function StudentShell() {
             <span className="text-lg font-bold text-brand-brown">CoachingOS</span>
           </div>
           <div className="flex items-center gap-3 text-xs">
+            {isRankerStudent ? (
+              <span className="rounded-full bg-brand-brown px-2.5 py-1 font-bold text-brand-surface">
+                Ranker Batch
+              </span>
+            ) : null}
             <span className="rounded-full bg-brand-blue-pale px-2.5 py-1 font-semibold text-brand-text">
               {user?.loginId}
             </span>
@@ -47,7 +71,7 @@ export function StudentShell() {
         className="fixed inset-x-0 bottom-0 border-t border-brand-border bg-brand-surface px-4 py-2"
       >
         <div className="mx-auto flex max-w-2xl items-center justify-around">
-          {STUDENT_NAV.map((item) => (
+          {navItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}

@@ -13,6 +13,7 @@ import {
   type StudyMaterialDto,
 } from '../../lib/api/types';
 import { formatFileSize, formatIstSchedule } from '../admin/AdminClassesPage';
+import { AttendanceSheetModal } from '../attendance/AttendanceSheetModal';
 
 /**
  * Teacher Live Classes & Schedule page (`coachingos_teacher_mockup.png` menu item: "Live classes").
@@ -26,11 +27,16 @@ export function TeacherSchedulePage() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [classType, setClassType] = useState<ClassType>('LIVE');
-  const [scheduledStart, setScheduledStart] = useState('2026-11-20T10:00');
-  const [scheduledEnd, setScheduledEnd] = useState('2026-11-20T11:30');
+  const [scheduledStart, setScheduledStart] = useState(
+    () => `${new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10)}T10:00`,
+  );
+  const [scheduledEnd, setScheduledEnd] = useState(
+    () => `${new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10)}T11:30`,
+  );
   const [youtubeUrl, setYoutubeUrl] = useState('');
   const [isPublished, setIsPublished] = useState(false);
   const [joinsClassId, setJoinsClassId] = useState<string | null>(null);
+  const [attendanceClassId, setAttendanceClassId] = useState<string | null>(null);
 
   const batchesQuery = useQuery({
     queryKey: ['teacher', 'batches'],
@@ -284,6 +290,13 @@ export function TeacherSchedulePage() {
                           Publish Recording
                         </button>
                       ) : null}
+                      <button
+                        type="button"
+                        onClick={() => setAttendanceClassId(c.id)}
+                        className="rounded-lg bg-brand-blue-pale px-2.5 py-1 text-xs font-bold text-brand-text hover:bg-brand-blue"
+                      >
+                        Attendance
+                      </button>
                       {c.classType === 'LIVE' ? (
                         <button
                           type="button"
@@ -313,6 +326,14 @@ export function TeacherSchedulePage() {
           </tbody>
         </table>
       </div>
+
+      {attendanceClassId ? (
+        <AttendanceSheetModal
+          mode="teacher"
+          classId={attendanceClassId}
+          onClose={() => setAttendanceClassId(null)}
+        />
+      ) : null}
 
       {joinsClassId ? (
         <div

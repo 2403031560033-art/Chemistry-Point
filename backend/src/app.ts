@@ -9,6 +9,9 @@ import { registerRoutes } from './http/register.js';
 import type { RouteDef } from './http/route.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
+import { assessmentRoutes } from './modules/assessments/assessments.routes.js';
+import { subjectiveRoutes } from './modules/assessments/subjective.routes.js';
+import { attendanceRoutes } from './modules/attendance/attendance.routes.js';
 import { portalAcademicRoutes } from './modules/academic-portal/portal.routes.js';
 import { adminBatchRoutes } from './modules/batches/batches.routes.js';
 import { classRoutes } from './modules/classes/classes.routes.js';
@@ -19,6 +22,9 @@ import { recordedLectureRoutes } from './modules/recorded-lectures/recorded-lect
 import { adminStudentRoutes } from './modules/students/students.routes.js';
 import { subjectRoutes } from './modules/subjects/subjects.routes.js';
 import { adminTeacherRoutes } from './modules/teachers/teachers.routes.js';
+import { adminManagerRoutes } from './modules/managers/managers.routes.js';
+import { feeRoutes } from './modules/fees/fees.routes.js';
+import { rankerRoutes } from './modules/ranker/ranker.routes.js';
 import { userRoutes } from './modules/users/users.routes.js';
 
 export const API_PREFIX = '/api/v1';
@@ -31,12 +37,18 @@ export function buildRoutes(deps: AppDeps): RouteDef[] {
     ...subjectRoutes(deps),
     ...courseRoutes(deps),
     ...adminTeacherRoutes(deps),
+    ...adminManagerRoutes(deps),
     ...adminStudentRoutes(deps),
     ...adminBatchRoutes(deps),
     ...portalAcademicRoutes(deps),
     ...classRoutes(deps),
     ...materialRoutes(deps),
     ...recordedLectureRoutes(deps),
+    ...attendanceRoutes(deps),
+    ...assessmentRoutes(deps),
+    ...subjectiveRoutes(deps),
+    ...feeRoutes(deps),
+    ...rankerRoutes(deps),
   ];
 }
 

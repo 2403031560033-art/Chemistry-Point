@@ -6,9 +6,14 @@ import { AdminOverviewPage } from '../features/admin/AdminOverviewPage';
 import { AdminSettingsPage } from '../features/admin/AdminSettingsPage';
 import { AdminStudentsPage } from '../features/admin/AdminStudentsPage';
 import { AdminTeachersPage } from '../features/admin/AdminTeachersPage';
+import { StaffAssessmentsPage } from '../features/assessments/StaffAssessmentsPage';
+import { StudentAssessmentsPage } from '../features/assessments/StudentAssessmentsPage';
 import { ChangePasswordPage } from '../features/auth/ChangePasswordPage';
 import { ProfileSettingsPage } from '../features/auth/ProfileSettingsPage';
 import { SignInPage } from '../features/auth/SignInPage';
+import { StaffFeesPage } from '../features/fees/StaffFeesPage';
+import { StudentFeesPage } from '../features/fees/StudentFeesPage';
+import { StudentPlannerPage } from '../features/ranker/StudentPlannerPage';
 import { StudentCoursesPage } from '../features/student/StudentCoursesPage';
 import { StudentHomePage } from '../features/student/StudentHomePage';
 import { StudentSchedulePage } from '../features/student/StudentSchedulePage';
@@ -24,6 +29,7 @@ import {
   TeacherSchedulePage,
 } from '../features/teacher/TeacherPhase3Pages';
 import { AdminShell } from '../layouts/AdminShell';
+import { ManagerShell } from '../layouts/ManagerShell';
 import { StudentShell } from '../layouts/StudentShell';
 import { TeacherShell } from '../layouts/TeacherShell';
 import { homePathForRole, useAuth } from '../lib/auth/AuthContext';
@@ -76,7 +82,22 @@ export function AppRoutes() {
         <Route path="batches" element={<AdminBatchesPage />} />
         <Route path="courses" element={<AdminCoursesPage />} />
         <Route path="classes" element={<AdminClassesPage />} />
+        <Route path="assessments" element={<StaffAssessmentsPage mode="admin" />} />
+        <Route path="fees" element={<StaffFeesPage mode="admin" />} />
         <Route path="settings" element={<AdminSettingsPage />} />
+      </Route>
+
+      {/* Manager Portal (Fees Only — D-39b) */}
+      <Route
+        path="/manager"
+        element={
+          <ProtectedRoute allowedRoles={['MANAGER']}>
+            <ManagerShell />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<StaffFeesPage mode="manager" />} />
+        <Route path="profile" element={<ProfileSettingsPage />} />
       </Route>
 
       {/* Teacher Portal */}
@@ -95,6 +116,7 @@ export function AppRoutes() {
         <Route path="lectures" element={<TeacherLecturesPage />} />
         <Route path="materials" element={<TeacherMaterialsPage />} />
         <Route path="schedule" element={<TeacherSchedulePage />} />
+        <Route path="assessments" element={<StaffAssessmentsPage mode="teacher" />} />
         <Route path="profile" element={<ProfileSettingsPage />} />
       </Route>
 
@@ -109,6 +131,9 @@ export function AppRoutes() {
       >
         <Route index element={<StudentHomePage />} />
         <Route path="schedule" element={<StudentSchedulePage />} />
+        <Route path="assessments" element={<StudentAssessmentsPage />} />
+        <Route path="fees" element={<StudentFeesPage />} />
+        <Route path="planner" element={<StudentPlannerPage />} />
         <Route path="courses" element={<StudentCoursesPage />} />
         <Route path="profile" element={<ProfileSettingsPage />} />
       </Route>

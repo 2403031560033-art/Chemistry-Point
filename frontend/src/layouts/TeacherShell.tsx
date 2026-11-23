@@ -10,6 +10,7 @@ const TEACHER_NAV = [
   { label: 'Live classes', to: '/teacher/schedule', end: false },
   { label: 'Recorded lectures', to: '/teacher/lectures', end: false },
   { label: 'Upload notes', to: '/teacher/materials', end: false },
+  { label: 'Tests & quizzes', to: '/teacher/assessments', end: false },
   { label: 'My batches', to: '/teacher/batches', end: false },
   { label: 'My students', to: '/teacher/students', end: false },
   { label: 'My courses', to: '/teacher/courses', end: false },

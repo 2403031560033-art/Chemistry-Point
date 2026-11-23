@@ -3,7 +3,7 @@ import { Prisma, type PrismaClient, type Role } from '@prisma/client';
 import { z } from 'zod';
 import type { AppDeps } from '../../deps.js';
 import { actorOf, auditContext, authOf } from '../../http/context.js';
-import { ALL_ROLES, access, type RouteDef } from '../../http/route.js';
+import { access, type RouteDef } from '../../http/route.js';
 import { ErrorCode, badRequest, forbidden, notFound } from '../../lib/errors.js';
 import { SIGNED_URL_EXPIRES_IN_SECONDS, validateMaterialBuffer } from '../../lib/file-validation.js';
 import { sendOk } from '../../lib/http.js';
@@ -672,7 +672,7 @@ export function materialRoutes(deps: AppDeps): RouteDef[] {
     {
       method: 'get',
       path: '/files/:id/access',
-      access: access(ALL_ROLES),
+      access: access(['ADMIN', 'TEACHER', 'STUDENT']),
       handler: async (req, res) => {
         const { user } = authOf(req);
         const signed = await svc.getSignedDownloadUrl(user, idParam(req.params.id));

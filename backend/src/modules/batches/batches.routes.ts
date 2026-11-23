@@ -2,6 +2,7 @@ import {
   Prisma,
   type BatchStatus,
   type BatchType,
+  type ExamTrack,
   type PrismaClient,
 } from '@prisma/client';
 import { z } from 'zod';
@@ -39,12 +40,14 @@ const optionalDateSchema = z.preprocess(
 );
 
 const batchTypeEnum = z.enum(['NORMAL', 'RANKER']);
+const examTrackEnum = z.enum(['BOARDS', 'JEE', 'NEET']);
 const batchStatusEnum = z.enum(['ACTIVE', 'INACTIVE', 'COMPLETED', 'ARCHIVED']);
 
 /**
- * D-08, D-11, D-19, D-33:
+ * D-08, D-11, D-16b, D-19, D-33:
  * - No batch capacity or seat limit.
  * - Batch type is NORMAL or RANKER.
+ * - Batch examTrack is BOARDS, JEE or NEET (default BOARDS; Admin-only).
  * - Admin can assign teachers and link courses on creation and also later.
  */
 const createBatchSchema = z
@@ -52,6 +55,7 @@ const createBatchSchema = z
     name: batchNameSchema,
     code: batchCodeSchema,
     type: batchTypeEnum.default('NORMAL'),
+    examTrack: examTrackEnum.default('BOARDS'),
     academicYear: optionalString(32),
     description: optionalString(1000),
     startDate: optionalDateSchema,
@@ -70,6 +74,7 @@ const updateBatchSchema = z
     name: batchNameSchema.optional(),
     code: batchCodeSchema.optional(),
     type: batchTypeEnum.optional(),
+    examTrack: examTrackEnum.optional(),
     academicYear: optionalString(32),
     description: optionalString(1000),
     startDate: optionalDateSchema,
@@ -100,6 +105,7 @@ const listBatchesQuery = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
   status: batchStatusEnum.optional(),
   type: batchTypeEnum.optional(),
+  examTrack: examTrackEnum.optional(),
   courseId: z.string().uuid().optional(),
   teacherUserId: z.string().uuid().optional(),
   q: z
@@ -165,6 +171,7 @@ export function toBatchDto(b: BatchWithDetails) {
     name: b.name,
     code: b.code,
     type: b.type,
+    examTrack: b.examTrack,
     status: b.status,
     academicYear: b.academicYear,
     description: b.description,
@@ -270,6 +277,7 @@ export class BatchesService {
             code: input.code,
             codeNormalized: input.code.trim().toLowerCase(),
             type: input.type as BatchType,
+            examTrack: input.examTrack as ExamTrack,
             academicYear: input.academicYear ?? null,
             description: input.description ?? null,
             startDate: input.startDate ?? null,
@@ -306,6 +314,7 @@ export class BatchesService {
               name: batch.name,
               code: batch.code,
               type: batch.type,
+              examTrack: batch.examTrack,
               courseIds,
               teacherIds,
             },
@@ -327,6 +336,7 @@ export class BatchesService {
     const where: Prisma.BatchWhereInput = {
       status: q.status ?? { not: 'ARCHIVED' },
       ...(q.type ? { type: q.type } : {}),
+      ...(q.examTrack ? { examTrack: q.examTrack } : {}),
       ...(q.courseId ? { batchCourses: { some: { courseId: q.courseId } } } : {}),
       ...(q.teacherUserId ? { batchTeachers: { some: { teacherUserId: q.teacherUserId } } } : {}),
       ...(q.q
@@ -387,6 +397,7 @@ export class BatchesService {
               ? { code: input.code, codeNormalized: input.code.trim().toLowerCase() }
               : {}),
             ...(input.type !== undefined ? { type: input.type as BatchType } : {}),
+            ...(input.examTrack !== undefined ? { examTrack: input.examTrack as ExamTrack } : {}),
             ...(input.academicYear !== undefined ? { academicYear: input.academicYear } : {}),
             ...(input.description !== undefined ? { description: input.description } : {}),
             ...(input.startDate !== undefined ? { startDate: input.startDate } : {}),
@@ -401,8 +412,18 @@ export class BatchesService {
             action: AuditAction.BATCH_UPDATED,
             entityType: 'Batch',
             entityId: id,
-            before: { name: before.name, code: before.code, type: before.type },
-            after: { name: after.name, code: after.code, type: after.type },
+            before: {
+              name: before.name,
+              code: before.code,
+              type: before.type,
+              examTrack: before.examTrack,
+            },
+            after: {
+              name: after.name,
+              code: after.code,
+              type: after.type,
+              examTrack: after.examTrack,
+            },
             context: ctx,
           },
           tx,

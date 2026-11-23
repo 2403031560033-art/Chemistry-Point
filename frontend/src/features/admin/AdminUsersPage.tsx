@@ -10,7 +10,7 @@ import { useAuth } from '../../lib/auth/AuthContext';
 const LOGIN_ID_REGEX = /^[A-Za-z0-9._-]{3,32}$/;
 
 const createAccountSchema = z.object({
-  role: z.enum(['STUDENT', 'TEACHER', 'ADMIN']),
+  role: z.enum(['STUDENT', 'TEACHER', 'MANAGER', 'ADMIN']),
   loginId: z
     .string()
     .trim()
@@ -285,6 +285,7 @@ export function AdminUsersPage({ defaultRole }: { defaultRole?: Role }) {
               >
                 <option value="STUDENT">STUDENT</option>
                 <option value="TEACHER">TEACHER</option>
+                <option value="MANAGER">MANAGER</option>
                 <option value="ADMIN">ADMIN</option>
               </select>
             </div>
