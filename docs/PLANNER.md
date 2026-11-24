@@ -11,8 +11,9 @@
 ## 2. Inputs
 1. `weekStartDate`: Monday `YYYY-MM-DD` in IST.
 2. `dailyHours`: Array of 7 integers `[h_0, h_1, ..., h_6]` for Monday..Sunday, each in `0..16` (`0` = rest day).
-   - Daily available minutes: `dayAvailableMinutes[d] = h_d * 60`.
-   - Daily available 15-minute units: `dayUnits[d] = h_d * 4`.
+   - **Mid-week check-in rule (past days ignored):** If a student submits their weekly check-in in the middle of the week (`todayIst > weekStartDate`), any day `d` whose calendar date in IST (`weekStartDate + d days`) is strictly before `todayIst` (`dayDateIst < todayIst`) has its available minutes set to `0` (`dayAvailableMinutes[d] = 0`). The weekly minutes are divided **only over `todayIst` and the remaining days of the week**. Furthermore, a student cannot reschedule a task onto a day that has already passed (`dayDateIst < todayIst` → `400 PAST_DAY_RESCHEDULE_NOT_ALLOWED`).
+   - Daily available minutes: `dayAvailableMinutes[d] = (dayDateIst < todayIst) ? 0 : h_d * 60`.
+   - Daily available 15-minute units: `dayUnits[d] = dayAvailableMinutes[d] / 15`.
    - Total weekly 15-minute units: `totalUnits = sum(dayUnits[0..6])`.
 3. `topics`: `1..30` student-entered topics in submission order `i = 0 .. N-1`, each with:
    - `name`: trimmed plain text (`1..100` characters)

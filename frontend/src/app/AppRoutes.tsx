@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { AdminBatchesPage } from '../features/admin/AdminBatchesPage';
 import { AdminClassesPage } from '../features/admin/AdminClassesPage';
 import { AdminCoursesPage } from '../features/admin/AdminCoursesPage';
+import { AdminFeedbackFormsPage } from '../features/admin/AdminFeedbackFormsPage';
 import { AdminOverviewPage } from '../features/admin/AdminOverviewPage';
 import { AdminSettingsPage } from '../features/admin/AdminSettingsPage';
 import { AdminStudentsPage } from '../features/admin/AdminStudentsPage';
@@ -14,8 +15,10 @@ import { SignInPage } from '../features/auth/SignInPage';
 import { StaffFeesPage } from '../features/fees/StaffFeesPage';
 import { StudentFeesPage } from '../features/fees/StudentFeesPage';
 import { StudentPlannerPage } from '../features/ranker/StudentPlannerPage';
+import { StaffReportsPage } from '../features/reports/StaffReportsPage';
 import { StudentCoursesPage } from '../features/student/StudentCoursesPage';
 import { StudentHomePage } from '../features/student/StudentHomePage';
+import { StudentNotificationsPage } from '../features/student/StudentNotificationsPage';
 import { StudentSchedulePage } from '../features/student/StudentSchedulePage';
 import {
   TeacherBatchesPage,
@@ -84,10 +87,12 @@ export function AppRoutes() {
         <Route path="classes" element={<AdminClassesPage />} />
         <Route path="assessments" element={<StaffAssessmentsPage mode="admin" />} />
         <Route path="fees" element={<StaffFeesPage mode="admin" />} />
+        <Route path="reports" element={<StaffReportsPage mode="admin" />} />
+        <Route path="feedback-forms" element={<AdminFeedbackFormsPage />} />
         <Route path="settings" element={<AdminSettingsPage />} />
       </Route>
 
-      {/* Manager Portal (Fees Only — D-39b) */}
+      {/* Manager Portal (Fees Only — D-39b, plus Fee Collection Report — D-35a) */}
       <Route
         path="/manager"
         element={
@@ -97,6 +102,7 @@ export function AppRoutes() {
         }
       >
         <Route index element={<StaffFeesPage mode="manager" />} />
+        <Route path="reports" element={<StaffReportsPage mode="manager" />} />
         <Route path="profile" element={<ProfileSettingsPage />} />
       </Route>
 
@@ -134,6 +140,7 @@ export function AppRoutes() {
         <Route path="assessments" element={<StudentAssessmentsPage />} />
         <Route path="fees" element={<StudentFeesPage />} />
         <Route path="planner" element={<StudentPlannerPage />} />
+        <Route path="notifications" element={<StudentNotificationsPage />} />
         <Route path="courses" element={<StudentCoursesPage />} />
         <Route path="profile" element={<ProfileSettingsPage />} />
       </Route>

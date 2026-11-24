@@ -15,6 +15,10 @@ import { getIstDayBoundsUtc, parseClassInstantUtc } from '../../lib/time.js';
 import { extractYouTubeVideoId, toYouTubeNoCookieEmbedUrl, toYouTubeWatchUrl } from '../../lib/youtube.js';
 import { Policy } from '../../policy/index.js';
 import { AuditAction, writeAudit, type AuditActor, type AuditContext } from '../audit/audit.service.js';
+import {
+  notifyActiveBatchStudents,
+  notifyClassLiveNow,
+} from '../notifications/notifications.service.js';
 import { uuidParam } from '../users/users.schemas.js';
 
 const ADMIN_ONLY = access(['ADMIN']);
@@ -550,6 +554,26 @@ export class ClassesService {
         );
       }
 
+      const now = new Date();
+      const next24h = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+      if (
+        created.isPublished &&
+        created.classType === 'LIVE' &&
+        created.status === 'SCHEDULED' &&
+        created.scheduledStart > now &&
+        created.scheduledStart <= next24h
+      ) {
+        await notifyActiveBatchStudents(tx, {
+          batchId: created.batchId,
+          kind: 'UPCOMING_CLASS',
+          title: `Upcoming online class: ${created.title}`,
+          body: `Online class "${created.title}" starts within the next 24 hours.`,
+          link: '/student/schedule',
+          reference: created.id,
+          dedupeKey: `UPCOMING_CLASS:${created.id}`,
+        });
+      }
+
       return created;
     });
   }
@@ -866,6 +890,10 @@ export class ClassesService {
         },
         tx,
       );
+
+      if (updated.status === 'LIVE') {
+        await notifyClassLiveNow(tx, updated);
+      }
 
       return updated;
     });

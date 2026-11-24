@@ -10,6 +10,7 @@ import {
   type StudentDto,
   type UserStatus,
 } from '../../lib/api/types';
+import { PermanentDeleteModal, type PermanentDeleteTarget } from './PermanentDeleteModal';
 
 const LOGIN_ID_REGEX = /^[A-Za-z0-9._-]{3,32}$/;
 
@@ -93,6 +94,7 @@ export function AdminStudentsPage() {
   const [editingStudent, setEditingStudent] = useState<StudentDto | null>(null);
   const [resetTarget, setResetTarget] = useState<StudentDto | null>(null);
   const [resetPasswordValue, setResetPasswordValue] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<PermanentDeleteTarget | null>(null);
 
   // Enrolment controls inside Student detail drawer
   const [enrolBatchId, setEnrolBatchId] = useState('');
@@ -413,7 +415,7 @@ export function AdminStudentsPage() {
         <div>
           <h1 className="text-2xl font-bold text-brand-brown">Students</h1>
           <p className="mt-0.5 text-sm text-brand-muted">
-            Manage student accounts, guardian details, batch enrolments and enrolment history. Courses come from the student&apos;s enrolled batches.
+            Manage student accounts, guardian details, batch enrolments and enrolment history. Use <strong>Archive</strong> for real students who left (preserves fee, attendance &amp; test history); use <strong>Delete permanently</strong> only for unused accounts created by mistake.
           </p>
         </div>
         <button
@@ -820,6 +822,21 @@ export function AdminStudentsPage() {
                             Archive
                           </button>
                         ) : null}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDeleteTarget({
+                              id: s.id,
+                              loginId: s.loginId,
+                              name: s.name,
+                              role: 'STUDENT',
+                              endpoint: `/admin/students/${s.id}`,
+                            })
+                          }
+                          className="rounded-lg border border-brand-error bg-brand-error/10 px-2.5 py-1 text-xs font-bold text-brand-error hover:bg-brand-error/20"
+                        >
+                          Delete permanently
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -1339,6 +1356,23 @@ export function AdminStudentsPage() {
             </div>
           </div>
         </div>
+      ) : null}
+
+      {deleteTarget ? (
+        <PermanentDeleteModal
+          target={deleteTarget}
+          onClose={() => setDeleteTarget(null)}
+          onDeleted={(msg) => {
+            setDeleteTarget(null);
+            setBanner({ kind: 'success', text: msg });
+            void queryClient.invalidateQueries({ queryKey: ['admin', 'students'] });
+          }}
+          onArchiveInstead={() => {
+            const id = deleteTarget.id;
+            setDeleteTarget(null);
+            statusMutation.mutate({ id, status: 'ARCHIVED' });
+          }}
+        />
       ) : null}
     </div>
   );

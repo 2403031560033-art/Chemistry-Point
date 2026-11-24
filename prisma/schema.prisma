@@ -167,6 +167,16 @@ enum RecommendationStatus {
   DECLINED
 }
 
+/// Phase 7B (D-26c): In-app notification kinds for students.
+enum NotificationKind {
+  UPCOMING_CLASS
+  LIVE_NOW_CLASS
+  UPCOMING_TEST
+  QUIZ_OPENED
+  FEE_REMINDER
+  RESULT_PUBLISHED
+}
+
 model User {
   id                 String     @id @default(uuid()) @db.Uuid
   role               Role
@@ -217,6 +227,8 @@ model User {
   rankerRecsForStudent   RankerRecommendation[]     @relation("RecommendedStudent")
   rankerRecsByTeacher    RankerRecommendation[]     @relation("RecommendingTeacher")
   rankerRecsDecided      RankerRecommendation[]     @relation("RecommendationDecider")
+  createdFeedbackForms   FeedbackFormLink[]         @relation("FeedbackFormCreator")
+  notifications          Notification[]             @relation("StudentNotifications")
 
   @@index([role, status])
 }
@@ -365,8 +377,9 @@ model Batch {
   classes          ClassSession[]
   studyMaterials   StudyMaterial[]
   recordedLectures RecordedLecture[]
-  assessments      Assessment[]
+  assessments           Assessment[]
   rankerRecommendations RankerRecommendation[]
+  notifications         Notification[]
 
   @@index([status, type])
 }
@@ -854,6 +867,7 @@ model FeeLedgerEntry {
 
   @@unique([feeAccountId, idempotencyKey])
   @@index([feeAccountId, createdAt])
+  @@index([kind, paymentDate, createdAt])
 }
 
 /// Phase 6 (D-31b): Allocation of a ledger entry to an instalment (+paise for PAYMENT, -paise for REVERSAL).
@@ -1053,5 +1067,59 @@ model RankerRecommendation {
   @@index([teacherUserId, createdAt])
   @@index([status, createdAt])
 }
+
+/// Phase 7B (D-34): Admin-managed Google Forms feedback link shown to all active students.
+model FeedbackFormLink {
+  id          String   @id @default(uuid()) @db.Uuid
+  title       String   @db.VarChar(160)
+  url         String   @db.VarChar(500)
+  description String?  @db.VarChar(500)
+  isActive    Boolean  @default(true)
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  createdBy User? @relation("FeedbackFormCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([isActive, createdAt])
+}
+
+/// Phase 7B (D-26c): In-app student notification with unique dedupeKey so duplicates can never be created.
+model Notification {
+  id            String           @id @default(uuid()) @db.Uuid
+  studentUserId String           @db.Uuid
+  batchId       String?          @db.Uuid
+  kind          NotificationKind
+  title         String           @db.VarChar(200)
+  body          String           @db.VarChar(500)
+  link          String           @db.VarChar(200)
+  reference     String           @db.VarChar(120)
+  dedupeKey     String           @db.VarChar(160)
+  readAt        DateTime?        @db.Timestamptz(3)
+  createdAt     DateTime         @default(now()) @db.Timestamptz(3)
+
+  student User   @relation("StudentNotifications", fields: [studentUserId], references: [id], onDelete: Cascade)
+  batch   Batch? @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@unique([studentUserId, dedupeKey])
+  @@index([studentUserId, readAt, createdAt])
+  @@index([studentUserId, batchId, createdAt])
+  @@index([createdAt])
+}
+
+/// Phase 8A (D-37b / D-49 / D-50b): Tombstone table reserving login IDs of permanently deleted accounts
+/// so a deleted account's login ID can NEVER be reused by any new user across any role.
+model DeletedLoginId {
+  loginIdNormalized String   @id @db.VarChar(32)
+  loginId           String   @db.VarChar(32)
+  deletedUserId     String   @db.Uuid
+  deletedRole       Role
+  deletedName       String   @db.VarChar(120)
+  deletedByUserId   String?  @db.Uuid
+  reason            String   @db.VarChar(500)
+  deletedAt         DateTime @default(now()) @db.Timestamptz(3)
+}
+
+
 
 

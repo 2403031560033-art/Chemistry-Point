@@ -123,6 +123,18 @@ const idParamSchema = z.object({
   id: z.string().uuid(),
 });
 
+function studentIdParam(raw: unknown): string {
+  const parsed = studentParamSchema.safeParse({ studentUserId: raw });
+  if (!parsed.success) throw notFound('Student not found.');
+  return parsed.data.studentUserId;
+}
+
+function idParam(raw: unknown, label = 'Resource not found.'): string {
+  const parsed = idParamSchema.safeParse({ id: raw });
+  if (!parsed.success) throw notFound(label);
+  return parsed.data.id;
+}
+
 const candidatesQuerySchema = z.object({
   batchId: z.string().uuid().optional(),
 });
@@ -619,7 +631,10 @@ export function rankerRoutes({ prisma }: AppDeps): RouteDef[] {
         await requireActiveRankerStudent(prisma, user.id);
 
         const body = createCheckInSchema.parse(req.body);
-        const todayIst = getIstDateString();
+        const todayIst =
+          typeof req.query.todayIst === 'string' && ymdRegex.test(req.query.todayIst)
+            ? req.query.todayIst
+            : getIstDateString();
         const rawWeekDate = body.weekStartDate ?? todayIst;
         const weekStartDate = getMondayOfIstWeek(rawWeekDate);
         const weekEndDate = addDaysYmd(weekStartDate, 6);
@@ -689,6 +704,7 @@ export function rankerRoutes({ prisma }: AppDeps): RouteDef[] {
           const generatedTasks = generateDeterministicWeeklyPlan({
             weekStartDate,
             dailyHours,
+            todayIst,
             topics: createdTopics.map((t) => ({
               id: t.id,
               sortOrder: t.sortOrder,
@@ -829,7 +845,7 @@ export function rankerRoutes({ prisma }: AppDeps): RouteDef[] {
         const { user } = authOf(req);
         await requireActiveRankerStudent(prisma, user.id);
 
-        const { id } = idParamSchema.parse(req.params);
+        const id = idParam(req.params.id, 'Planner task not found.');
         const body = updateTaskSchema.parse(req.body);
 
         const task = await prisma.rankerPlanTask.findUnique({
@@ -847,6 +863,17 @@ export function rankerRoutes({ prisma }: AppDeps): RouteDef[] {
         const nextDurationMinutes = body.durationMinutes ?? task.durationMinutes;
         const nextTopicName = body.topicName ?? task.topicName;
         const nextDateIst = addDaysYmd(task.checkIn.weekStartDate, nextDayIndex);
+        const todayIst =
+          typeof req.query.todayIst === 'string' && ymdRegex.test(req.query.todayIst)
+            ? req.query.todayIst
+            : getIstDateString();
+
+        if (nextDayIndex !== task.dayIndex && nextDateIst < todayIst) {
+          throw badRequest(
+            ErrorCode.PAST_DAY_RESCHEDULE_NOT_ALLOWED,
+            `Cannot reschedule a task to a past day (${DAY_LABELS[nextDayIndex]}, ${nextDateIst}).`,
+          );
+        }
 
         const otherTasksOnTargetDay = await prisma.rankerPlanTask.findMany({
           where: {
@@ -995,7 +1022,7 @@ export function rankerRoutes({ prisma }: AppDeps): RouteDef[] {
       access: REPORT_VIEWERS,
       handler: async (req, res) => {
         const { user } = authOf(req);
-        const { studentUserId } = studentParamSchema.parse(req.params);
+        const studentUserId = studentIdParam(req.params.studentUserId);
 
         await assertReportReadAccess(prisma, user, studentUserId);
 
@@ -1033,7 +1060,7 @@ export function rankerRoutes({ prisma }: AppDeps): RouteDef[] {
       access: REPORT_VIEWERS,
       handler: async (req, res) => {
         const { user } = authOf(req);
-        const { studentUserId } = studentParamSchema.parse(req.params);
+        const studentUserId = studentIdParam(req.params.studentUserId);
         const { weekStartDate: rawWeek } = studentReportQuerySchema.parse(req.query);
 
         await assertReportReadAccess(prisma, user, studentUserId);
@@ -1344,7 +1371,7 @@ export function rankerRoutes({ prisma }: AppDeps): RouteDef[] {
       access: ADMIN_ONLY,
       handler: async (req, res) => {
         const { user } = authOf(req);
-        const { id } = idParamSchema.parse(req.params);
+        const id = idParam(req.params.id, 'Recommendation not found.');
         const body = decideRecommendationSchema.parse(req.body);
 
         const existing = await prisma.rankerRecommendation.findUnique({

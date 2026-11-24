@@ -257,3 +257,28 @@ Error:
 | `POST` | `/api/v1/teacher/ranker/recommendations` | `TEACHER` | Recommends an assigned student for the Ranker Batch with a required `note` (`1..1000` chars), snapshotting `averagePercentage` and `publishedResultCount`, and audit-logging `RANKER_RECOMMENDATION_CREATED`. |
 | `GET` | `/api/v1/ranker/recommendations` | `ADMIN`, `TEACHER` | Admin sees all recommendations; Teacher sees own submitted recommendations and their status (`PENDING`, `APPROVED`, `DECLINED`). Students & Manager get `403`. |
 | `PATCH` | `/api/v1/admin/ranker/recommendations/:id/decision` | `ADMIN` | Sets recommendation `status` to `APPROVED` or `DECLINED` with optional `decisionNote` (`APPROVED` does not auto-enrol) and audit-logs `RANKER_RECOMMENDATION_DECIDED`. Teacher gets `403`. |
+
+---
+
+## 12. Feedback Form Links & In-App Student Notifications (Phase 7B: D-34, D-26c)
+| Method | Path | Access | Description |
+|---|---|---|---|
+| `GET` | `/api/v1/admin/feedback-forms` | `ADMIN` | Lists all feedback form links (`active` and `inactive`). Manager, Teacher, and Student get `403`. |
+| `POST` | `/api/v1/admin/feedback-forms` | `ADMIN` | Creates a feedback form link (`title`, `url`, optional `description`, `isActive`). Strictly normalizes and validates `https://forms.gle/<id>` or `https://docs.google.com/forms/...` (`400 INVALID_FEEDBACK_URL` for `http:`, `javascript:`, `data:`, look-alike hosts, user-info URLs, non-form Google Docs URLs, or malformed URLs) and audit-logs `FEEDBACK_FORM_CREATED`. |
+| `PATCH` | `/api/v1/admin/feedback-forms/:id` | `ADMIN` | Edits or activates/deactivates a feedback form link and audit-logs `FEEDBACK_FORM_UPDATED` / `FEEDBACK_FORM_DEACTIVATED`. |
+| `GET` | `/api/v1/student/feedback-forms` | `STUDENT` | Lists only `ACTIVE` feedback form links for all active students (including Ranker students). |
+| `GET` | `/api/v1/student/notifications` | `STUDENT` | Lists the authenticated student's own in-app notifications (only for batches where the student holds an `ACTIVE` enrolment, plus account-level fee reminders) and `unreadCount`. Never returns other students' data or unpublished items. |
+| `PATCH` | `/api/v1/student/notifications/:id/read` | `STUDENT` | Marks one own notification as read (`readAt = now`) and returns updated `unreadCount` (`403` if notification belongs to another student or a non-active batch). |
+| `POST` | `/api/v1/student/notifications/read-all` | `STUDENT` | Marks all unread notifications of the authenticated student as read and returns `unreadCount: 0`. |
+
+---
+
+## 13. Reports & Safe Permanent Delete (Phase 8A: D-30c, D-35, D-37b / D-50b)
+| Method | Path | Access | Description |
+|---|---|---|---|
+| `GET` | `/api/v1/reports/fees` | `ADMIN`, `MANAGER` | Fee Collection report for date range (`?from=YYYY-MM-DD&to=YYYY-MM-DD`, default: current month in `Asia/Kolkata` IST). Returns `totalCollectedNetPaise` (net of reversals in range), `grossPaymentsPaise`, `reversedInRangePaise`, `numberOfPayments`, `splitByMethod` (`CASH`, `UPI`, `BANK_TRANSFER`, `CHEQUE`), `totalOutstandingPaise` across all fee accounts, `overdueInstalmentsCount`, `overdueInstalmentsAmountPaise`, and payment rows. Teachers & Students get `403`. |
+| `GET` | `/api/v1/reports/fees.csv` | `ADMIN`, `MANAGER` | CSV export of the Fee Collection report for the selected date range with formula-injection escaping (`FEE_REPORT_EXPORTED` audit log). |
+| `GET` | `/api/v1/admin/reports/attendance` | `ADMIN` | Per-batch Attendance report over the date range (`?from=&to=` in IST), using the exact Phase 5A student attendance formula `Math.round(((presentCount + lateCount) / totalMarkedRecords) * 100)` (`null` when `totalMarkedRecords === 0`). Reuses `/api/v1/admin/attendance/export.csv` for CSV export. Manager, Teacher, and Student get `403`. |
+| `GET` | `/api/v1/admin/reports/tests` | `ADMIN` | Per-batch Tests & Results report over the date range (`?from=&to=` in IST): `publishedAssessmentsCount`, `resultsPublishedAssessmentsCount`, `averagePercentage` over published results (`null` when `0` published results), `attemptedCount`, and `notAttemptedCount`. Manager, Teacher, and Student get `403` (students never see this). |
+| `GET` | `/api/v1/admin/reports/people` | `ADMIN` | People report: `studentsPerBatch` (active vs dropped/completed), `studentsPerCourse` (active vs total distinct), and `usersByRoleAndStatus` (`ACTIVE` vs `INACTIVE` vs `ARCHIVED` for `STUDENT`, `TEACHER`, `MANAGER`, `ADMIN`). Manager, Teacher, and Student get `403`. |
+| `DELETE` | `/api/v1/admin/users/:id` (and `/admin/students/:id`, `/admin/teachers/:id`, `/admin/managers/:id`) | `ADMIN` | Safe permanent delete for accounts created by mistake (`D-37b / D-50b`). Requires body `{ confirmLoginId, reason }`. Refuses `ADMIN` accounts (`400 ADMIN_DELETE_NOT_ALLOWED`). Refuses `STUDENT`, `TEACHER`, or `MANAGER` accounts that have ANY blocking institute record (`409 CANNOT_DELETE_ACCOUNT_WITH_RECORDS`, instructing Admin to Archive instead). When allowed, records `USER_PERMANENTLY_DELETED` in `AuditLog` with a snapshot of `{ loginId, name, role, reason }` and inserts into `DeletedLoginId` so the login ID can never be reused (`409 LOGIN_ID_TAKEN`). |

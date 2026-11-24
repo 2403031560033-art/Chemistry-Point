@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet } from 'react-router-dom';
 import { apiRequest } from '../lib/api/client';
-import type { BatchDto } from '../lib/api/types';
+import type { BatchDto, NotificationDto } from '../lib/api/types';
 import { useAuth } from '../lib/auth/AuthContext';
 
 /**
  * Student mobile-first shell (`coachingos_student_mockup.png`) with bottom navigation.
- * Working Phase 1–7A pages appear in navigation (Home, Courses, Schedule & Notes, Planner [Ranker only], Profile; D-30, D-30b, D-32a).
+ * Working Phase 1–7B pages appear in navigation (Home, Courses, Schedule & Notes, Planner [Ranker only], Profile; D-30, D-30b, D-32a).
+ * Phase 7B (D-26c): Header contains a bell icon with unread notification count badge (polls every 45s).
  */
 const BASE_STUDENT_NAV = [
   { label: 'Home', to: '/student', end: true },
@@ -26,7 +27,21 @@ export function StudentShell() {
     },
   });
 
+  const notificationsQuery = useQuery({
+    queryKey: ['student', 'notifications'],
+    enabled: user?.role === 'STUDENT',
+    queryFn: async () => {
+      const { data } = await apiRequest<{
+        unreadCount: number;
+        notifications: NotificationDto[];
+      }>('/student/notifications');
+      return data;
+    },
+    refetchInterval: 45_000,
+  });
+
   const isRankerStudent = (batchesQuery.data ?? []).some((b) => b.type === 'RANKER');
+  const unreadCount = notificationsQuery.data?.unreadCount ?? 0;
 
   const navItems = [
     ...BASE_STUDENT_NAV,
@@ -48,6 +63,22 @@ export function StudentShell() {
                 Ranker Batch
               </span>
             ) : null}
+            <Link
+              to="/student/notifications"
+              aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
+              className="relative inline-flex items-center gap-1 rounded-lg border border-brand-border bg-white px-2.5 py-1 font-semibold text-brand-brown hover:bg-brand-beige"
+            >
+              <span aria-hidden="true">🔔</span>
+              <span>Alerts</span>
+              {unreadCount > 0 ? (
+                <span
+                  data-testid="unread-notification-badge"
+                  className="ml-0.5 inline-flex min-w-[18px] items-center justify-center rounded-full bg-brand-brown px-1.5 py-0.2 text-[10px] font-bold text-brand-surface"
+                >
+                  {unreadCount}
+                </span>
+              ) : null}
+            </Link>
             <span className="rounded-full bg-brand-blue-pale px-2.5 py-1 font-semibold text-brand-text">
               {user?.loginId}
             </span>

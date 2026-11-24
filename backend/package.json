@@ -19,6 +19,9 @@
     "db:reset:test": "tsx scripts/reset-test-db.ts",
     "admin:bootstrap": "dotenv -e ../.env -- tsx src/scripts/admin-bootstrap.ts",
     "admin:recover": "dotenv -e ../.env -- tsx src/scripts/admin-recover.ts",
+    "seed:demo": "dotenv -e ../.env -- tsx src/scripts/seed-demo.ts",
+    "backup:db": "dotenv -e ../.env -- tsx scripts/backup-db.ts",
+    "restore:db": "dotenv -e ../.env -- tsx scripts/restore-db.ts",
     "postinstall": "prisma generate --schema ../prisma/schema.prisma"
   },
   "dependencies": {

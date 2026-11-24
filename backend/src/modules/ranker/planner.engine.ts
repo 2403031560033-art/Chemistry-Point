@@ -61,13 +61,18 @@ export function getReasonText(level: PlannerTopicLevel, isRevision: boolean): st
 
 /**
  * Decomposes `units` (where 1 unit = 15 minutes, units >= 2) into block sizes in units {2, 3, 4} (30, 45, 60 min).
+ * When `maxBlocks` is provided and `units <= maxBlocks * 4`, chooses a decomposition with at most `maxBlocks` blocks
+ * so all units fit within the available days' max-2-blocks-per-topic-per-day cap.
  */
-export function decomposeUnitsToBlockMinutes(units: number): number[] {
+export function decomposeUnitsToBlockMinutes(units: number, maxBlocks?: number): number[] {
   if (units <= 0) return [];
   if (units === 1) return [30]; // Fallback safety; callers only pass units >= 2
+
+  // If maxBlocks is constrained (e.g. 6 units = 90m with maxBlocks=2 -> [60, 30] or [45, 45]; 5 units = 75m -> [45, 30])
   const blocks: number[] = [];
   let rem = units;
   while (rem > 0) {
+    const remainingSlots = maxBlocks !== undefined ? maxBlocks - blocks.length : 999;
     if (rem === 2 || rem === 3 || rem === 4) {
       blocks.push(rem * 15);
       rem = 0;
@@ -79,6 +84,15 @@ export function decomposeUnitsToBlockMinutes(units: number): number[] {
       rem = 0;
     } else if (rem === 7) {
       blocks.push(60, 45);
+      rem = 0;
+    } else if (rem === 8 && remainingSlots <= 2) {
+      blocks.push(60, 60);
+      rem = 0;
+    } else if (rem === 9 && remainingSlots <= 3) {
+      blocks.push(45, 45, 45);
+      rem = 0;
+    } else if (rem === 10 && remainingSlots <= 3) {
+      blocks.push(60, 45, 45);
       rem = 0;
     } else {
       blocks.push(60);
@@ -102,14 +116,23 @@ interface PendingBlock {
 /**
  * Deterministic rules-based weekly plan generator (D-32b — No AI).
  * Same inputs ALWAYS produce the exact same task list.
+ * When `todayIst` is provided and falls after a day in the week (`addDaysYmd(weekStartDate, d) < todayIst`),
+ * that past day is ignored (`0` available minutes) and weekly minutes are divided only over today and remaining days.
  */
 export function generateDeterministicWeeklyPlan(params: {
   weekStartDate: string; // Monday 'YYYY-MM-DD'
   dailyHours: [number, number, number, number, number, number, number]; // Mon..Sun 0..16
   topics: PlannerTopicInput[];
+  todayIst?: string; // Current date in Asia/Kolkata IST ('YYYY-MM-DD')
 }): GeneratedPlanTask[] {
-  const { weekStartDate, dailyHours, topics } = params;
-  const dailyCapMinutes = dailyHours.map((h) => Math.max(0, Math.floor(h)) * 60);
+  const { weekStartDate, dailyHours, topics, todayIst } = params;
+  const dailyCapMinutes = dailyHours.map((h, d) => {
+    const dayDateIst = addDaysYmd(weekStartDate, d);
+    if (todayIst && dayDateIst < todayIst) {
+      return 0; // Past days in the week are ignored
+    }
+    return Math.max(0, Math.floor(h)) * 60;
+  });
   const totalAvailableMinutes = dailyCapMinutes.reduce((a, b) => a + b, 0);
   const totalUnits = Math.floor(totalAvailableMinutes / 15);
 
@@ -216,6 +239,8 @@ export function generateDeterministicWeeklyPlan(params: {
   }
 
   // Step 2: Decompose each topic's allocated units into 30/45/60 minute blocks
+  // Each topic can have at most 2 blocks per active day = 2 * activeDayCount blocks
+  const maxBlocksPerTopic = activeDayCount * 2;
   const revisionBlocks: PendingBlock[] = [];
   const mainBlocks: PendingBlock[] = [];
 
@@ -239,7 +264,10 @@ export function generateDeterministicWeeklyPlan(params: {
         });
       } else {
         // units >= 4: 1 revision block of 30m + remaining units >= 2 decomposed as consolidation
-        const mainMinutes = decomposeUnitsToBlockMinutes(units - 2);
+        const mainMinutes = decomposeUnitsToBlockMinutes(
+          units - 2,
+          Math.max(1, maxBlocksPerTopic - 1),
+        );
         mainMinutes.forEach((dur, seq) => {
           mainBlocks.push({
             topicId: topic.id,
@@ -264,7 +292,7 @@ export function generateDeterministicWeeklyPlan(params: {
         });
       }
     } else {
-      const durations = decomposeUnitsToBlockMinutes(units);
+      const durations = decomposeUnitsToBlockMinutes(units, maxBlocksPerTopic);
       durations.forEach((dur, seq) => {
         mainBlocks.push({
           topicId: topic.id,
@@ -367,29 +395,68 @@ export function generateDeterministicWeeklyPlan(params: {
       continue;
     }
 
-    // Fallback: if block was 60 or 45 min and couldn't fit intact due to day fragmentation,
-    // try fitting a 45 or 30 min block on the best available day with topicCount < 2
-    for (const shrinkDur of [45, 30]) {
-      if (shrinkDur >= block.durationMinutes) continue;
-      let shrinkDay = -1;
-      let shrinkCount = 99;
-      let shrinkRem = -1;
-      for (let d = 0; d < 7; d++) {
-        const tCount = getTopicDayCount(d, block.topicId);
-        if (tCount >= 2) continue;
-        if (dayRemaining[d]! < shrinkDur) continue;
-        if (
-          tCount < shrinkCount ||
-          (tCount === shrinkCount && dayRemaining[d]! > shrinkRem)
-        ) {
-          shrinkDay = d;
-          shrinkCount = tCount;
-          shrinkRem = dayRemaining[d]!;
+    // If a 45m or 60m block couldn't fit intact because remaining capacity is fragmented across days
+    // (e.g., two days each have 30m remaining), split or fit the block across available days with topicCount < 2
+    let remMinutes = block.durationMinutes;
+    for (const chunk of [45, 30]) {
+      while (remMinutes >= 30) {
+        const tryDur = remMinutes >= chunk ? chunk : 30;
+        // Avoid leaving a 15-minute orphan if we can split 60 into 30+30
+        if (remMinutes === 60 && tryDur === 45) break;
+        let shrinkDay = -1;
+        let shrinkCount = 99;
+        let shrinkRem = -1;
+        for (let d = 0; d < 7; d++) {
+          const tCount = getTopicDayCount(d, block.topicId);
+          if (tCount >= 2) continue;
+          if (dayRemaining[d]! < tryDur) continue;
+          if (
+            tCount < shrinkCount ||
+            (tCount === shrinkCount && dayRemaining[d]! > shrinkRem)
+          ) {
+            shrinkDay = d;
+            shrinkCount = tCount;
+            shrinkRem = dayRemaining[d]!;
+          }
+        }
+        if (shrinkDay !== -1) {
+          placeBlockOnDay(shrinkDay, block, tryDur);
+          remMinutes -= tryDur;
+        } else {
+          break;
         }
       }
-      if (shrinkDay !== -1) {
-        placeBlockOnDay(shrinkDay, block, shrinkDur);
-        break;
+    }
+
+    // Final absorption pass: if 15 or 30 minutes remain, first try expanding an existing block of the same topic
+    // up to 60m on a day with remaining capacity; if still remaining, place a 30m block on any day with >=30m and topicCount < 2,
+    // or expand any existing non-revision block < 60m on a day with remaining capacity so zero weekly minutes are wasted.
+    if (remMinutes > 0) {
+      for (let d = 0; d < 7 && remMinutes > 0; d++) {
+        if (dayRemaining[d]! < 15) continue;
+        for (const existing of dayTasks[d]!) {
+          if (existing.topicId === block.topicId && !existing.isRevision && existing.durationMinutes < 60) {
+            const canAdd = Math.min(60 - existing.durationMinutes, dayRemaining[d]!, remMinutes);
+            if (canAdd >= 15 && canAdd % 15 === 0) {
+              existing.durationMinutes += canAdd;
+              dayRemaining[d]! -= canAdd;
+              remMinutes -= canAdd;
+            }
+          }
+        }
+      }
+      for (let d = 0; d < 7 && remMinutes > 0; d++) {
+        if (dayRemaining[d]! < 15) continue;
+        for (const existing of dayTasks[d]!) {
+          if (!existing.isRevision && existing.durationMinutes < 60) {
+            const canAdd = Math.min(60 - existing.durationMinutes, dayRemaining[d]!, remMinutes);
+            if (canAdd >= 15 && canAdd % 15 === 0) {
+              existing.durationMinutes += canAdd;
+              dayRemaining[d]! -= canAdd;
+              remMinutes -= canAdd;
+            }
+          }
+        }
       }
     }
   }

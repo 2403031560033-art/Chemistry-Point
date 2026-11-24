@@ -12,6 +12,8 @@ import { ErrorCode, badRequest, conflict, notFound } from '../../lib/errors.js';
 import { sendOk } from '../../lib/http.js';
 import { assertPasswordAcceptable, hashPassword } from '../../lib/password.js';
 import { AuditAction, writeAudit, type AuditActor, type AuditContext } from '../audit/audit.service.js';
+import { permanentDeleteSchema } from '../users/users.routes.js';
+import { UsersService, assertLoginIdNotReserved } from '../users/users.service.js';
 import {
   loginIdSchema,
   nameSchema,
@@ -278,8 +280,10 @@ export class StudentsService {
   ): Promise<StudentWithDetails> {
     assertPasswordAcceptable(input.initialPassword, input.loginId);
     const passwordHash = await hashPassword(input.initialPassword);
+    const loginIdNormalized = normalizeLoginId(input.loginId);
     try {
       return await this.prisma.$transaction(async (tx) => {
+        await assertLoginIdNotReserved(tx, loginIdNormalized);
         const batchIds = await this.assertValidBatches(input.batchIds ?? [], tx);
         const startDate = input.dateOfJoining ?? new Date();
 
@@ -287,7 +291,7 @@ export class StudentsService {
           data: {
             role: 'STUDENT',
             loginId: input.loginId,
-            loginIdNormalized: normalizeLoginId(input.loginId),
+            loginIdNormalized,
             name: input.name,
             email: input.email ?? null,
             phone: input.phone ?? null,
@@ -411,8 +415,10 @@ export class StudentsService {
         if (input.email !== undefined) userUpdate.email = input.email;
         if (input.phone !== undefined) userUpdate.phone = input.phone;
         if (input.loginId !== undefined && input.loginId !== before.loginId) {
+          const nextNorm = normalizeLoginId(input.loginId);
+          await assertLoginIdNotReserved(tx, nextNorm);
           userUpdate.loginId = input.loginId;
-          userUpdate.loginIdNormalized = normalizeLoginId(input.loginId);
+          userUpdate.loginIdNormalized = nextNorm;
         }
 
         const profileFieldsProvided =
@@ -762,6 +768,7 @@ function idParam(raw: unknown, label = 'Student not found.'): string {
 
 export function adminStudentRoutes(deps: AppDeps): RouteDef[] {
   const svc = new StudentsService(deps.prisma);
+  const usersSvc = new UsersService(deps.prisma);
 
   return [
     {
@@ -857,6 +864,25 @@ export function adminStudentRoutes(deps: AppDeps): RouteDef[] {
         const actor = { ...actorOf(req), id: req.auth!.user.id };
         const student = await svc.transferBatch(actor, idParam(req.params.id), body, auditContext(req));
         sendOk(res, toStudentDto(student), { message: 'Student transferred to new batch.' });
+      },
+    },
+    {
+      method: 'delete',
+      path: '/admin/students/:id',
+      access: ADMIN_ONLY,
+      handler: async (req, res) => {
+        const body = permanentDeleteSchema.parse(req.body);
+        const actor = { ...actorOf(req), id: req.auth!.user.id };
+        const result = await usersSvc.permanentDelete(
+          actor,
+          idParam(req.params.id),
+          body,
+          auditContext(req),
+          'STUDENT',
+        );
+        sendOk(res, result, {
+          message: `Student "${result.loginId}" permanently deleted and ID reserved.`,
+        });
       },
     },
   ];

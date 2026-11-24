@@ -7,6 +7,7 @@ import {
 } from './modules/assessments/assessments.cleanup.js';
 import { sweepExpiredAttempts } from './modules/assessments/assessments.grading.js';
 import { startFeeReminderWorker } from './modules/fees/fees.reminders.js';
+import { startNotificationWorkers } from './modules/notifications/notifications.service.js';
 
 export const ASSESSMENT_SWEEP_QUEUE = 'assessment-auto-submit';
 export const ASSESSMENT_SWEEP_JOB = 'sweep-expired-attempts';
@@ -84,7 +85,7 @@ export async function startBackgroundJobs(params: {
   storage: StorageProvider;
   logger: Logger;
 }) {
-  const [autoSubmit, photoCleanup, feeReminders] = await Promise.all([
+  const [autoSubmit, photoCleanup, feeReminders, notifications] = await Promise.all([
     startAssessmentAutoSubmitWorker({
       redisUrl: params.redisUrl,
       prisma: params.prisma,
@@ -101,6 +102,11 @@ export async function startBackgroundJobs(params: {
       prisma: params.prisma,
       logger: params.logger,
     }),
+    startNotificationWorkers({
+      redisUrl: params.redisUrl,
+      prisma: params.prisma,
+      logger: params.logger,
+    }),
   ]);
 
   params.logger.info(
@@ -109,6 +115,8 @@ export async function startBackgroundJobs(params: {
         autoSubmit.queue.name,
         photoCleanup.queue.name,
         feeReminders.queue.name,
+        notifications.sweepQueue.name,
+        notifications.cleanupQueue.name,
       ],
     },
     'BullMQ repeatable background job schedulers registered and workers started',
@@ -119,6 +127,7 @@ export async function startBackgroundJobs(params: {
       autoSubmit.close(),
       photoCleanup.close(),
       feeReminders.close(),
+      notifications.close(),
     ]);
   };
 
@@ -126,6 +135,7 @@ export async function startBackgroundJobs(params: {
     autoSubmit,
     photoCleanup,
     feeReminders,
+    notifications,
     close,
   };
 }

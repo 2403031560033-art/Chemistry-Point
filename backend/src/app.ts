@@ -24,7 +24,10 @@ import { subjectRoutes } from './modules/subjects/subjects.routes.js';
 import { adminTeacherRoutes } from './modules/teachers/teachers.routes.js';
 import { adminManagerRoutes } from './modules/managers/managers.routes.js';
 import { feeRoutes } from './modules/fees/fees.routes.js';
+import { feedbackRoutes } from './modules/feedback/feedback.routes.js';
+import { notificationRoutes } from './modules/notifications/notifications.routes.js';
 import { rankerRoutes } from './modules/ranker/ranker.routes.js';
+import { reportRoutes } from './modules/reports/reports.routes.js';
 import { userRoutes } from './modules/users/users.routes.js';
 
 export const API_PREFIX = '/api/v1';
@@ -49,6 +52,9 @@ export function buildRoutes(deps: AppDeps): RouteDef[] {
     ...subjectiveRoutes(deps),
     ...feeRoutes(deps),
     ...rankerRoutes(deps),
+    ...feedbackRoutes(deps),
+    ...notificationRoutes(deps),
+    ...reportRoutes(deps),
   ];
 }
 

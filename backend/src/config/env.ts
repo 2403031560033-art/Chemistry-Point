@@ -78,6 +78,30 @@ export class EnvError extends Error {
   }
 }
 
+/** Known placeholder or development secret substrings that must NEVER be used in production. */
+const DISALLOWED_PROD_SECRET_PATTERNS = [
+  /^change_me/i,
+  /^dev[-_]/i,
+  /^test[-_]/i,
+  /coachingos_local_only/i,
+  /coachingos-test-secret/i,
+  /coachingos-dev-secret/i,
+  /secret_of_at_least_32_chars/i,
+  /^your[-_]/i,
+];
+
+function isWeakOrDevSecret(value: string): boolean {
+  const trimmed = value.trim();
+  if (DISALLOWED_PROD_SECRET_PATTERNS.some((rx) => rx.test(trimmed))) {
+    return true;
+  }
+  // Reject trivial single-character repeated strings (e.g. "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+  if (new Set(trimmed).size < 6) {
+    return true;
+  }
+  return false;
+}
+
 /** Parse and validate configuration. Throws EnvError listing every problem (values are never printed). */
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const parsed = envSchema.safeParse(source);
@@ -86,9 +110,35 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   }
   const e = parsed.data;
   const cookieSecure = e.COOKIE_SECURE ?? e.NODE_ENV === 'production';
-  if (e.NODE_ENV === 'production' && !cookieSecure) {
-    throw new EnvError(['COOKIE_SECURE: must be true in production']);
+
+  if (e.NODE_ENV === 'production') {
+    const prodProblems: string[] = [];
+    if (!cookieSecure) {
+      prodProblems.push('COOKIE_SECURE: must be true in production');
+    }
+    if (isWeakOrDevSecret(e.JWT_ACCESS_SECRET)) {
+      prodProblems.push('JWT_ACCESS_SECRET: development or placeholder secret is not allowed in production');
+    }
+    if (e.SUPABASE_SERVICE_ROLE_KEY && isWeakOrDevSecret(e.SUPABASE_SERVICE_ROLE_KEY)) {
+      prodProblems.push('SUPABASE_SERVICE_ROLE_KEY: development or placeholder key is not allowed in production');
+    }
+    for (const origin of e.CLIENT_ORIGIN) {
+      let parsedOrigin: URL | null = null;
+      try {
+        parsedOrigin = new URL(origin);
+      } catch {
+        parsedOrigin = null;
+      }
+      if (!parsedOrigin || parsedOrigin.protocol !== 'https:' || origin === '*') {
+        prodProblems.push(`CLIENT_ORIGIN: must use https:// in production (got invalid or non-https origin)`);
+        break;
+      }
+    }
+    if (prodProblems.length > 0) {
+      throw new EnvError(prodProblems);
+    }
   }
+
   return { ...e, COOKIE_SECURE: cookieSecure };
 }
 

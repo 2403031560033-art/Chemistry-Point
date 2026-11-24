@@ -7,6 +7,7 @@ import { useAuth } from '../lib/auth/AuthContext';
  */
 const MANAGER_NAV = [
   { label: 'Fees & Receipts', to: '/manager', end: true },
+  { label: 'Fee Reports', to: '/manager/reports', end: false },
   { label: 'Profile', to: '/manager/profile', end: false },
 ];
 

@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { apiRequest } from '../../lib/api/client';
 import { ApiClientError, type Role, type UserDto, type UserStatus } from '../../lib/api/types';
 import { useAuth } from '../../lib/auth/AuthContext';
+import { PermanentDeleteModal, type PermanentDeleteTarget } from './PermanentDeleteModal';
 
 const LOGIN_ID_REGEX = /^[A-Za-z0-9._-]{3,32}$/;
 
@@ -60,6 +61,7 @@ export function AdminUsersPage({ defaultRole }: { defaultRole?: Role }) {
   const [resetPasswordValue, setResetPasswordValue] = useState('');
   const [statusTarget, setStatusTarget] = useState<{ user: UserDto; nextStatus: UserStatus } | null>(null);
   const [statusReason, setStatusReason] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<PermanentDeleteTarget | null>(null);
 
   const usersQuery = useQuery({
     queryKey: ['admin', 'users', { roleFilter, statusFilter, search }],
@@ -558,6 +560,23 @@ export function AdminUsersPage({ defaultRole }: { defaultRole?: Role }) {
                                   Archive
                                 </button>
                               ) : null}
+                              {u.role !== 'ADMIN' ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setDeleteTarget({
+                                      id: u.id,
+                                      loginId: u.loginId,
+                                      name: u.name,
+                                      role: u.role,
+                                      endpoint: `/admin/users/${u.id}`,
+                                    })
+                                  }
+                                  className="rounded-lg border border-brand-error bg-brand-error/10 px-2.5 py-1 text-xs font-bold text-brand-error hover:bg-brand-error/20"
+                                >
+                                  Delete permanently
+                                </button>
+                              ) : null}
                             </>
                           ) : null}
                         </div>
@@ -763,6 +782,23 @@ export function AdminUsersPage({ defaultRole }: { defaultRole?: Role }) {
             </div>
           </div>
         </div>
+      ) : null}
+
+      {deleteTarget ? (
+        <PermanentDeleteModal
+          target={deleteTarget}
+          onClose={() => setDeleteTarget(null)}
+          onDeleted={(msg) => {
+            setDeleteTarget(null);
+            setBanner({ kind: 'success', text: msg });
+            void queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+          }}
+          onArchiveInstead={() => {
+            const id = deleteTarget.id;
+            setDeleteTarget(null);
+            statusMutation.mutate({ id, status: 'ARCHIVED' });
+          }}
+        />
       ) : null}
     </div>
   );

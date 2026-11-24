@@ -1073,6 +1073,148 @@ export interface RankerRecommendationDto {
   decidedBy: { id: string; name: string; loginId: string } | null;
 }
 
+export interface FeedbackFormLinkDto {
+  id: string;
+  title: string;
+  url: string;
+  description: string | null;
+  isActive?: boolean;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export type NotificationKind =
+  | 'UPCOMING_CLASS'
+  | 'LIVE_NOW_CLASS'
+  | 'UPCOMING_TEST'
+  | 'QUIZ_OPENED'
+  | 'FEE_REMINDER'
+  | 'RESULT_PUBLISHED';
+
+export interface NotificationDto {
+  id: string;
+  studentUserId: string;
+  batchId: string | null;
+  kind: NotificationKind;
+  title: string;
+  body: string;
+  link: string;
+  reference: string;
+  dedupeKey: string;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface FeeCollectionReportDto {
+  range: { from: string; to: string; todayIst: string };
+  summary: {
+    totalGrossPaise: number;
+    totalReversedPaise: number;
+    totalNetCollectedPaise: number;
+    activePaymentCount: number;
+    reversedPaymentCount: number;
+    totalAccountCount: number;
+    totalFeeAcrossAccountsPaise: number;
+    totalPaidAcrossAccountsPaise: number;
+    totalOutstandingPaise: number;
+    overdueInstalmentCount: number;
+    overdueInstalmentAmountPaise: number;
+  };
+  byMethod: Array<{
+    method: PaymentMethod;
+    grossPaise: number;
+    reversedPaise: number;
+    netCollectedPaise: number;
+    activePaymentCount: number;
+    reversedPaymentCount: number;
+  }>;
+  payments: Array<{
+    id: string;
+    paymentDate: string;
+    method: PaymentMethod;
+    amountPaise: number;
+    isReversed: boolean;
+    reversalReason: string | null;
+    netAmountPaise: number;
+    reference: string | null;
+    receiptNumber: string | null;
+    receiptStatus: ReceiptStatus | null;
+    studentName: string;
+    studentLoginId: string;
+    courseTitle: string;
+    actorName: string;
+    actorLoginId: string;
+    actorRole: Role;
+  }>;
+}
+
+export interface AttendanceReportDto {
+  range: { from: string; to: string };
+  formula: string;
+  batches: Array<{
+    batchId: string;
+    batchName: string;
+    batchCode: string;
+    batchType: BatchType;
+    examTrack: ExamTrack;
+    batchStatus: BatchStatus;
+    classSessionCount: number;
+    markedClassCount: number;
+    totalMarkedRecords: number;
+    presentCount: number;
+    lateCount: number;
+    excusedCount: number;
+    absentCount: number;
+    attendancePercentage: number | null;
+  }>;
+}
+
+export interface TestsReportDto {
+  range: { from: string; to: string };
+  batches: Array<{
+    batchId: string;
+    batchName: string;
+    batchCode: string;
+    batchType: BatchType;
+    examTrack: ExamTrack;
+    activeStudentCount: number;
+    publishedAssessmentCount: number;
+    resultsPublishedAssessmentCount: number;
+    attemptedCount: number;
+    notAttemptedCount: number;
+    averagePublishedPercentage: number | null;
+  }>;
+}
+
+export interface PeopleReportDto {
+  userCounts: {
+    students: { active: number; inactive: number; archived: number; total: number };
+    teachers: { active: number; inactive: number; archived: number; total: number };
+    managers: { active: number; inactive: number; archived: number; total: number };
+    admins: { active: number; inactive: number; archived: number; total: number };
+  };
+  studentsPerBatch: Array<{
+    batchId: string;
+    batchName: string;
+    batchCode: string;
+    batchType: BatchType;
+    examTrack: ExamTrack;
+    batchStatus: BatchStatus;
+    activeStudents: number;
+    completedStudents: number;
+    droppedStudents: number;
+    assignedTeachers: number;
+  }>;
+  studentsPerCourse: Array<{
+    courseId: string;
+    courseTitle: string;
+    subjectName: string;
+    courseStatus: CourseStatus;
+    linkedBatchCount: number;
+    activeStudentCount: number;
+  }>;
+}
+
 export interface ApiEnvelope<T> {
   success: true;
   message: string;

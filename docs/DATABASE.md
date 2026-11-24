@@ -141,3 +141,21 @@
 - **`RankerPlanTask`**: `id` (UUID PK), `checkInId` (FK → `RankerWeeklyCheckIn.id` CASCADE), `topicId?` (FK → `RankerCheckInTopic.id` SET NULL), `studentUserId` (FK → `User.id` CASCADE), `dayIndex` (`0..6`, Mon..Sun), `dateIst` (`VARCHAR(10)`), `sortOrder`, `topicName` (`VARCHAR(100)`), `level` (`PlannerTopicLevel`), `durationMinutes`, `plannedMinutes`, `isRevision` (`BOOLEAN`), `reasonText` (`VARCHAR(200)`), `status` (`PlannerTaskStatus`, default `PENDING`), `completedAt?`, `skippedAt?`, `createdAt`, `updatedAt`. Indexes: `(checkInId, dayIndex, sortOrder)`, `(studentUserId, dateIst)`.
 - **`RankerTaskHistory`**: `id` (UUID PK), `taskId` (FK → `RankerPlanTask.id` CASCADE), `action` (`VARCHAR(48)`), `fromStatus?`, `toStatus`, `fromDayIndex?`, `toDayIndex`, `fromDurationMinutes?`, `toDurationMinutes`, `fromTopicName?`, `toTopicName`, `createdAt`. Index: `(taskId, createdAt)`.
 - **`RankerRecommendation`**: `id` (UUID PK), `studentUserId` (FK → `User.id` CASCADE), `teacherUserId` (FK → `User.id` CASCADE), `batchId?` (FK → `Batch.id` SET NULL), `note` (`VARCHAR(1000)`), `averagePercentage` (`DOUBLE PRECISION`), `publishedResultCount` (`INTEGER`), `status` (`RecommendationStatus`, default `PENDING`), `decidedByUserId?` (FK → `User.id` SET NULL), `decidedAt?`, `decisionNote?` (`VARCHAR(500)`), `createdAt`, `updatedAt`. Indexes: `(studentUserId, status)`, `(teacherUserId, createdAt)`, `(status, createdAt)`.
+
+---
+
+## 10. Phase 7B — Feedback Form Links & In-App Student Notifications (Migration `20261124000002_phase7b_feedback_notifications`)
+- **Enum**: `NotificationKind` (`UPCOMING_CLASS`, `LIVE_NOW_CLASS`, `UPCOMING_TEST`, `QUIZ_OPENED`, `FEE_REMINDER`, `RESULT_PUBLISHED`).
+- **`FeedbackFormLink`**: `id` (UUID PK), `title` (`VARCHAR(160)`), `url` (`VARCHAR(500)`, strictly validated `https://forms.gle/...` or `https://docs.google.com/forms/...`), `description?` (`VARCHAR(500)`), `isActive` (`BOOLEAN`, default `true`), `createdById?` (FK → `User.id` SET NULL), `createdAt`, `updatedAt`. Index: `(isActive, createdAt)`.
+- **`Notification`**: `id` (UUID PK), `studentUserId` (FK → `User.id` CASCADE), `batchId?` (FK → `Batch.id` CASCADE), `kind` (`NotificationKind`), `title` (`VARCHAR(200)`), `body` (`VARCHAR(500)`), `link` (`VARCHAR(200)`), `reference` (`VARCHAR(120)`), `dedupeKey` (`VARCHAR(160)`), `readAt?` (`TIMESTAMPTZ(3)`), `createdAt`. Unique: `(studentUserId, dedupeKey)`. Indexes: `(studentUserId, readAt, createdAt)`, `(createdAt)`.
+
+---
+
+## 11. Phase 8A — Safe Permanent Delete Login-ID Reservation (Migration `20261124000003_phase8a_deleted_login_ids`)
+- **`DeletedLoginId`** (`D-37b / D-50b`, `D-49`): `id` (UUID PK), `loginId` (`VARCHAR(64)`), `loginIdNormalized` (`VARCHAR(64)` UNIQUE), `deletedUserId` (`UUID`), `deletedName` (`VARCHAR(120)`), `deletedRole` (`Role`), `deletedByUserId?` (`UUID`), `deletedByLoginId?` (`VARCHAR(64)`), `reason` (`VARCHAR(500)`), `deletedAt` (`TIMESTAMPTZ(3)`). Index: `(deletedAt)`. Ensures a permanently deleted user's login ID can NEVER be reused by any new or updated account across `User`, `Student`, `Teacher`, or `Manager` endpoints.
+
+---
+
+## 12. Phase 8B-2 — Hot-Query Composite Indexes for 300-Student Load & Reports (Migration `20261124000004_phase8b2_hot_query_indexes`)
+- **`FeeLedgerEntry`**: Added composite index `FeeLedgerEntry_kind_paymentDate_createdAt_idx` on `("kind", "paymentDate", "createdAt")` so date-range fee collection reports (`GET /reports/fees`, `GET /reports/fees.csv`) execute via an `Index Scan` without sequential table scans.
+- **`Notification`**: Added composite index `Notification_studentUserId_batchId_createdAt_idx` on `("studentUserId", "batchId", "createdAt")` so 45-second student notification polling (`GET /student/notifications`) executes via an `Index Scan`.

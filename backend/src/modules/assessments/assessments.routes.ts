@@ -21,6 +21,11 @@ import { createStorageFromEnv, type StorageProvider } from '../../lib/supabase-s
 import { parseClassInstantUtc } from '../../lib/time.js';
 import { Policy } from '../../policy/index.js';
 import { AuditAction, writeAudit, type AuditActor, type AuditContext } from '../audit/audit.service.js';
+import {
+  notifyActiveBatchStudents,
+  notifyAssessmentResultPublished,
+  notifyQuizOpened,
+} from '../notifications/notifications.service.js';
 import { uuidParam } from '../users/users.schemas.js';
 import { finalizeAttempt, sweepExpiredAttempts } from './assessments.grading.js';
 
@@ -548,6 +553,27 @@ export class AssessmentsService {
         tx,
       );
 
+      if (updated.type === 'QUIZ') {
+        await notifyQuizOpened(tx, updated);
+      } else if (
+        (updated.type === 'TEST' || updated.type === 'SUBJECTIVE') &&
+        updated.startAt
+      ) {
+        const now = new Date();
+        const next24h = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+        if (updated.startAt > now && updated.startAt <= next24h) {
+          await notifyActiveBatchStudents(tx, {
+            batchId: updated.batchId,
+            kind: 'UPCOMING_TEST',
+            title: `Upcoming test: ${updated.title}`,
+            body: `Your test "${updated.title}" is scheduled to start within 24 hours.`,
+            link: '/student/assessments',
+            reference: updated.id,
+            dedupeKey: `UPCOMING_TEST:${updated.id}`,
+          });
+        }
+      }
+
       return toStaffAssessmentDto(updated);
     });
   }
@@ -862,6 +888,8 @@ export class AssessmentsService {
         },
         tx,
       );
+
+      await notifyAssessmentResultPublished(tx, updated);
 
       return toStaffAssessmentDto(updated);
     });

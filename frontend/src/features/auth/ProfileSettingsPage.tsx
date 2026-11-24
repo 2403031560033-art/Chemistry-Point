@@ -2,7 +2,12 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { apiRequest } from '../../lib/api/client';
-import { ApiClientError, type SessionDto, type UserDto } from '../../lib/api/types';
+import {
+  ApiClientError,
+  type FeedbackFormLinkDto,
+  type SessionDto,
+  type UserDto,
+} from '../../lib/api/types';
 import { useAuth } from '../../lib/auth/AuthContext';
 
 export function ProfileSettingsPage() {
@@ -18,6 +23,17 @@ export function ProfileSettingsPage() {
     queryFn: async () => {
       const { data } = await apiRequest<SessionDto[]>('/auth/sessions');
       return data;
+    },
+  });
+
+  const feedbackFormsQuery = useQuery({
+    queryKey: ['student', 'feedback-forms'],
+    enabled: user?.role === 'STUDENT',
+    queryFn: async () => {
+      const { data } = await apiRequest<{ forms: FeedbackFormLinkDto[] }>(
+        '/student/feedback-forms',
+      );
+      return data.forms;
     },
   });
 
@@ -210,6 +226,43 @@ export function ProfileSettingsPage() {
           </ul>
         )}
       </section>
+
+      {user?.role === 'STUDENT' && (feedbackFormsQuery.data ?? []).length > 0 ? (
+        <section
+          aria-label="Student feedback forms"
+          className="rounded-2xl border border-brand-border bg-brand-surface p-6 shadow-sm space-y-3"
+        >
+          <div>
+            <h2 className="text-lg font-bold text-brand-brown">Feedback Forms</h2>
+            <p className="text-xs text-brand-muted">
+              Active feedback forms from the institute administrator. Opens in Google Forms.
+            </p>
+          </div>
+          <ul className="space-y-2 text-xs">
+            {(feedbackFormsQuery.data ?? []).map((f) => (
+              <li
+                key={f.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-border bg-brand-beige/40 px-3.5 py-2.5"
+              >
+                <div>
+                  <span className="font-bold text-brand-text">{f.title}</span>
+                  {f.description ? (
+                    <p className="mt-0.5 text-brand-muted">{f.description}</p>
+                  ) : null}
+                </div>
+                <a
+                  href={f.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-xl bg-brand-brown px-3 py-1.5 font-bold text-brand-surface hover:bg-brand-brown-hover"
+                >
+                  Open feedback form ↗
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </div>
   );
 }

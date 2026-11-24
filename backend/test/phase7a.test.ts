@@ -475,7 +475,7 @@ describe('Phase 7A — Ranker Batch Weekly Planner, Progress Tracking, Weekly Re
     const f = await setupPhase7AFixture();
 
     const checkInRes = await request(h.app)
-      .post('/api/v1/student/planner/check-ins')
+      .post('/api/v1/student/planner/check-ins?todayIst=2026-11-23')
       .set('Authorization', `Bearer ${f.rankerStuToken}`)
       .send({
         weekStartDate: '2026-11-23',
@@ -508,7 +508,7 @@ describe('Phase 7A — Ranker Batch Weekly Planner, Progress Tracking, Weekly Re
 
     // Complete, edit duration & topic, and reschedule from Monday (0) to Thursday (3)
     const updatedRes = await request(h.app)
-      .patch(`/api/v1/student/planner/tasks/${monTask.id}`)
+      .patch(`/api/v1/student/planner/tasks/${monTask.id}?todayIst=2026-11-23`)
       .set('Authorization', `Bearer ${f.rankerStuToken}`)
       .send({
         status: 'COMPLETED',
@@ -527,7 +527,7 @@ describe('Phase 7A — Ranker Batch Weekly Planner, Progress Tracking, Weekly Re
     // Skip another task
     const wedTask = tasks.find((t) => t.dayIndex === 2)!;
     const skipRes = await request(h.app)
-      .patch(`/api/v1/student/planner/tasks/${wedTask.id}`)
+      .patch(`/api/v1/student/planner/tasks/${wedTask.id}?todayIst=2026-11-23`)
       .set('Authorization', `Bearer ${f.rankerStuToken}`)
       .send({ status: 'SKIPPED' });
     expect(skipRes.status).toBe(200);
@@ -536,7 +536,7 @@ describe('Phase 7A — Ranker Batch Weekly Planner, Progress Tracking, Weekly Re
 
     // Rescheduling wedTask onto Tuesday (dayIndex=1, which already has 16 hours = 960 min scheduled) exceeds 16h limit
     const exceedRes = await request(h.app)
-      .patch(`/api/v1/student/planner/tasks/${wedTask.id}`)
+      .patch(`/api/v1/student/planner/tasks/${wedTask.id}?todayIst=2026-11-23`)
       .set('Authorization', `Bearer ${f.rankerStuToken}`)
       .send({ dayIndex: 1 });
     expect(exceedRes.status).toBe(400);
@@ -554,7 +554,7 @@ describe('Phase 7A — Ranker Batch Weekly Planner, Progress Tracking, Weekly Re
     const f = await setupPhase7AFixture();
 
     const checkInRes = await request(h.app)
-      .post('/api/v1/student/planner/check-ins')
+      .post('/api/v1/student/planner/check-ins?todayIst=2026-11-23')
       .set('Authorization', `Bearer ${f.rankerStuToken}`)
       .send({
         weekStartDate: '2026-11-23',
@@ -938,5 +938,151 @@ describe('Phase 7A — Ranker Batch Weekly Planner, Progress Tracking, Weekly Re
     });
     expect(audits.filter((a) => a.action === 'RANKER_RECOMMENDATION_CREATED').length).toBe(2);
     expect(audits.filter((a) => a.action === 'RANKER_RECOMMENDATION_DECIDED').length).toBe(2);
+  });
+
+  it('10. CHECK 2: Mid-week check-in ignores past days (divides minutes only over today and remaining days) and forbids rescheduling a task to a past day', async () => {
+    const f = await setupPhase7AFixture();
+
+    // Week starts Monday 2026-11-23; student submits check-in on Thursday 2026-11-26 (dayIndex = 3).
+    // Mon(0), Tue(1), Wed(2) have 4 hours each in input, but must be ignored (0 tasks, 0 minutes).
+    // Thu(3)=2h, Fri(4)=2h, Sat(5)=2h, Sun(6)=0h -> total remaining weekly minutes = 6 * 60 = 360 min.
+    const checkInRes = await request(h.app)
+      .post('/api/v1/student/planner/check-ins?todayIst=2026-11-26')
+      .set('Authorization', `Bearer ${f.rankerStuToken}`)
+      .send({
+        weekStartDate: '2026-11-26',
+        monHours: 4,
+        tueHours: 4,
+        wedHours: 4,
+        thuHours: 2,
+        friHours: 2,
+        satHours: 2,
+        sunHours: 0,
+        topics: [
+          { topicName: 'Chemical Kinetics', level: 'WEAK' },
+          { topicName: 'Thermodynamics', level: 'OK' },
+        ],
+      });
+    expect(checkInRes.status).toBe(201);
+    const tasks = checkInRes.body.data.tasks as Array<{
+      id: string;
+      dayIndex: number;
+      dateIst: string;
+      durationMinutes: number;
+    }>;
+    expect(tasks.length).toBeGreaterThan(0);
+
+    // No task scheduled on Monday(0), Tuesday(1), or Wednesday(2)
+    expect(tasks.filter((t) => t.dayIndex < 3)).toHaveLength(0);
+    // Total scheduled minutes equals the 360 minutes from Thu+Fri+Sat only
+    expect(tasks.reduce((sum, t) => sum + t.durationMinutes, 0)).toBe(360);
+
+    // Student cannot reschedule a Thursday/Friday task to a past day (Monday dayIndex=0 or Wednesday dayIndex=2)
+    const thuTask = tasks.find((t) => t.dayIndex === 3)!;
+    const pastReschedule = await request(h.app)
+      .patch(`/api/v1/student/planner/tasks/${thuTask.id}?todayIst=2026-11-26`)
+      .set('Authorization', `Bearer ${f.rankerStuToken}`)
+      .send({ dayIndex: 1 });
+    expect(pastReschedule.status).toBe(400);
+    expect(pastReschedule.body.code).toBe('PAST_DAY_RESCHEDULE_NOT_ALLOWED');
+
+    // Rescheduling to a future day (Sunday dayIndex=6) is allowed
+    const futureReschedule = await request(h.app)
+      .patch(`/api/v1/student/planner/tasks/${thuTask.id}?todayIst=2026-11-26`)
+      .set('Authorization', `Bearer ${f.rankerStuToken}`)
+      .send({ dayIndex: 6 });
+    expect(futureReschedule.status).toBe(200);
+    expect(futureReschedule.body.data.task.dayIndex).toBe(6);
+  });
+
+  it('11. CHECK 3: A student cannot read ranker recommendations on any endpoint (403), and a teacher can see only the recommendations they created themselves', async () => {
+    const f = await setupPhase7AFixture();
+
+    // Assign rankerTeacher to normalBatch as well so two different teachers can recommend students
+    await h.prisma.batchTeacher.create({
+      data: {
+        batchId: f.normalBatch.id,
+        teacherUserId: f.rankerTeacher.id,
+      },
+    });
+
+    // normalTeacher creates a recommendation
+    const recNormalTch = await request(h.app)
+      .post('/api/v1/teacher/ranker/recommendations')
+      .set('Authorization', `Bearer ${f.normalTchToken}`)
+      .send({
+        studentUserId: f.normalStudent.id,
+        batchId: f.normalBatch.id,
+        note: 'Recommended by Prof. Normal Teacher',
+      })
+      .expect(201);
+
+    // rankerTeacher creates a recommendation
+    const recRankerTch = await request(h.app)
+      .post('/api/v1/teacher/ranker/recommendations')
+      .set('Authorization', `Bearer ${f.rankerTchToken}`)
+      .send({
+        studentUserId: f.zeroResultStudent.id,
+        batchId: f.normalBatch.id,
+        note: 'Recommended by Dr. Ranker Teacher',
+      })
+      .expect(201);
+
+    // Both normalStudent and rankerStudent are denied (403) on every recommendation/candidate endpoint
+    for (const token of [f.normalStuToken, f.rankerStuToken]) {
+      const listDenied = await request(h.app)
+        .get('/api/v1/ranker/recommendations')
+        .set('Authorization', `Bearer ${token}`);
+      expect(listDenied.status).toBe(403);
+
+      const candDenied = await request(h.app)
+        .get('/api/v1/ranker/candidates')
+        .set('Authorization', `Bearer ${token}`);
+      expect(candDenied.status).toBe(403);
+
+      const createDenied = await request(h.app)
+        .post('/api/v1/teacher/ranker/recommendations')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ studentUserId: f.normalStudent.id, note: 'Self recommendation' });
+      expect(createDenied.status).toBe(403);
+
+      const decideDenied = await request(h.app)
+        .patch(`/api/v1/admin/ranker/recommendations/${recNormalTch.body.data.recommendation.id}/decision`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ status: 'APPROVED' });
+      expect(decideDenied.status).toBe(403);
+    }
+
+    // normalTeacher sees ONLY their own recommendation (both on /ranker/recommendations and embedded in /ranker/candidates)
+    const normalTchRecs = await request(h.app)
+      .get('/api/v1/ranker/recommendations')
+      .set('Authorization', `Bearer ${f.normalTchToken}`)
+      .expect(200);
+    expect(normalTchRecs.body.data.recommendations).toHaveLength(1);
+    expect(normalTchRecs.body.data.recommendations[0].id).toBe(
+      recNormalTch.body.data.recommendation.id,
+    );
+
+    const normalTchCands = await request(h.app)
+      .get('/api/v1/ranker/candidates')
+      .set('Authorization', `Bearer ${f.normalTchToken}`)
+      .expect(200);
+    const zeroStudentInNormalTchView = (
+      normalTchCands.body.data.candidates as Array<{
+        studentUserId: string;
+        recommendations: Array<{ id: string }>;
+      }>
+    ).find((c) => c.studentUserId === f.zeroResultStudent.id)!;
+    expect(zeroStudentInNormalTchView.recommendations).toHaveLength(0);
+
+    // rankerTeacher sees ONLY their own recommendation
+    const rankerTchRecs = await request(h.app)
+      .get('/api/v1/ranker/recommendations')
+      .set('Authorization', `Bearer ${f.rankerTchToken}`)
+      .expect(200);
+    expect(rankerTchRecs.body.data.recommendations).toHaveLength(1);
+    expect(rankerTchRecs.body.data.recommendations[0].id).toBe(
+      recRankerTch.body.data.recommendation.id,
+    );
   });
 });

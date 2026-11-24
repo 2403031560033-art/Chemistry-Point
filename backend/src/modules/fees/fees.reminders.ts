@@ -3,6 +3,7 @@ import type { PrismaClient } from '@prisma/client';
 import type { Logger } from 'pino';
 import { getIstDateString } from '../../lib/time.js';
 import { AuditAction, writeAudit } from '../audit/audit.service.js';
+import { createNotificationIfAbsent } from '../notifications/notifications.service.js';
 import { evaluateReminderSchedule } from './fees.calc.js';
 
 export const FEE_REMINDER_QUEUE = 'fee-reminder-queue';
@@ -80,25 +81,38 @@ export async function generateFeeReminders(
       },
       select: { id: true },
     });
-    if (existing) continue;
 
-    try {
-      await prisma.feeReminder.create({
-        data: {
-          studentUserId: inst.feeAccount.studentUserId,
-          feeAccountId: inst.feeAccount.id,
-          instalmentId: inst.id,
-          triggerKind: sched.triggerKind,
-          triggerDateIst: todayIst,
-          dueDate: inst.dueDate,
-          unpaidPaise,
-          message,
-        },
-      });
-      createdCount += 1;
-    } catch {
-      // Unique constraint race guard: already created by concurrent worker run
+    if (!existing) {
+      try {
+        await prisma.feeReminder.create({
+          data: {
+            studentUserId: inst.feeAccount.studentUserId,
+            feeAccountId: inst.feeAccount.id,
+            instalmentId: inst.id,
+            triggerKind: sched.triggerKind,
+            triggerDateIst: todayIst,
+            dueDate: inst.dueDate,
+            unpaidPaise,
+            message,
+          },
+        });
+        createdCount += 1;
+      } catch {
+        // Unique constraint race guard: already created by concurrent worker run
+      }
     }
+
+    // Phase 7B (D-26c): Also create the corresponding in-app Notification in the same idempotent job
+    await createNotificationIfAbsent(prisma, {
+      studentUserId: inst.feeAccount.studentUserId,
+      batchId: null,
+      kind: 'FEE_REMINDER',
+      title: `Fee reminder: ${courseTitle} (Instalment #${inst.instalmentNumber})`,
+      body: message,
+      link: '/student/fees',
+      reference: inst.id,
+      dedupeKey: `FEE_REMINDER:${inst.id}:${todayIst}`,
+    });
   }
 
   if (createdCount > 0) {

@@ -1372,6 +1372,12 @@ export class FeesService {
   }
 }
 
+const optionalTodayIstQuerySchema = z
+  .object({
+    todayIst: z.string().trim().regex(ymdRegex, 'todayIst must be YYYY-MM-DD.').optional(),
+  })
+  .strict();
+
 export function feeRoutes(deps: AppDeps): RouteDef[] {
   const svc = new FeesService(deps.prisma);
 
@@ -1475,10 +1481,7 @@ export function feeRoutes(deps: AppDeps): RouteDef[] {
       path: '/fees/accounts',
       access: ADMIN_OR_MANAGER,
       handler: async (req, res) => {
-        const todayIst =
-          typeof req.query.todayIst === 'string' && ymdRegex.test(req.query.todayIst)
-            ? req.query.todayIst
-            : undefined;
+        const { todayIst } = optionalTodayIstQuerySchema.parse(req.query);
         const items = await svc.listFeeAccounts(todayIst);
         sendOk(res, items);
       },
@@ -1488,10 +1491,7 @@ export function feeRoutes(deps: AppDeps): RouteDef[] {
       path: '/fees/accounts/:accountId',
       access: ADMIN_OR_MANAGER,
       handler: async (req, res) => {
-        const todayIst =
-          typeof req.query.todayIst === 'string' && ymdRegex.test(req.query.todayIst)
-            ? req.query.todayIst
-            : undefined;
+        const { todayIst } = optionalTodayIstQuerySchema.parse(req.query);
         const item = await svc.getFeeAccountDetail(
           idParam(req.params.accountId, 'Fee account'),
           todayIst,
@@ -1504,10 +1504,7 @@ export function feeRoutes(deps: AppDeps): RouteDef[] {
       path: '/fees/lists',
       access: ADMIN_OR_MANAGER,
       handler: async (req, res) => {
-        const todayIst =
-          typeof req.query.todayIst === 'string' && ymdRegex.test(req.query.todayIst)
-            ? req.query.todayIst
-            : undefined;
+        const { todayIst } = optionalTodayIstQuerySchema.parse(req.query);
         const lists = await svc.getFollowUpLists(todayIst);
         sendOk(res, lists);
       },
@@ -1518,11 +1515,8 @@ export function feeRoutes(deps: AppDeps): RouteDef[] {
       access: ADMIN_OR_MANAGER,
       handler: async (req, res) => {
         const body = recordPaymentSchema.parse(req.body);
+        const { todayIst: todayIstOverride } = optionalTodayIstQuerySchema.parse(req.query);
         const { user } = authOf(req);
-        const todayIstOverride =
-          typeof req.query.todayIst === 'string' && ymdRegex.test(req.query.todayIst)
-            ? req.query.todayIst
-            : undefined;
         const result = await svc.recordPayment(
           user,
           actorOf(req),
@@ -1582,10 +1576,7 @@ export function feeRoutes(deps: AppDeps): RouteDef[] {
       access: STUDENT_ONLY,
       handler: async (req, res) => {
         const { user } = authOf(req);
-        const todayIst =
-          typeof req.query.todayIst === 'string' && ymdRegex.test(req.query.todayIst)
-            ? req.query.todayIst
-            : undefined;
+        const { todayIst } = optionalTodayIstQuerySchema.parse(req.query);
         const data = await svc.getStudentFeesView(user, todayIst);
         sendOk(res, data);
       },

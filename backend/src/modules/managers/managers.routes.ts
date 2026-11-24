@@ -8,6 +8,8 @@ import { sendOk } from '../../lib/http.js';
 import { assertPasswordAcceptable, hashPassword } from '../../lib/password.js';
 import { AuditAction, writeAudit, type AuditActor, type AuditContext } from '../audit/audit.service.js';
 import { toUserDto } from '../users/users.dto.js';
+import { permanentDeleteSchema } from '../users/users.routes.js';
+import { UsersService, assertLoginIdNotReserved } from '../users/users.service.js';
 import {
   loginIdSchema,
   nameSchema,
@@ -91,6 +93,7 @@ export class ManagersService {
     assertPasswordAcceptable(input.initialPassword, input.loginId);
     const loginIdNormalized = normalizeLoginId(input.loginId);
 
+    await assertLoginIdNotReserved(this.prisma, loginIdNormalized);
     const existing = await this.prisma.user.findUnique({ where: { loginIdNormalized } });
     if (existing) {
       throw conflict(ErrorCode.LOGIN_ID_TAKEN, 'This ID is already in use or reserved.');
@@ -168,6 +171,7 @@ export class ManagersService {
     if (input.loginId !== undefined) {
       loginIdNormalized = normalizeLoginId(input.loginId);
       if (loginIdNormalized !== before.loginIdNormalized) {
+        await assertLoginIdNotReserved(this.prisma, loginIdNormalized);
         const clash = await this.prisma.user.findUnique({ where: { loginIdNormalized } });
         if (clash) {
           throw conflict(ErrorCode.LOGIN_ID_TAKEN, 'This ID is already in use or reserved.');
@@ -291,6 +295,7 @@ export class ManagersService {
 
 export function adminManagerRoutes(deps: AppDeps): RouteDef[] {
   const svc = new ManagersService(deps.prisma);
+  const usersSvc = new UsersService(deps.prisma);
 
   return [
     {
@@ -369,6 +374,25 @@ export function adminManagerRoutes(deps: AppDeps): RouteDef[] {
         );
         sendOk(res, toUserDto(updated), {
           message: 'Manager password reset. They must change it at next sign-in.',
+        });
+      },
+    },
+    {
+      method: 'delete',
+      path: '/admin/managers/:id',
+      access: ADMIN_ONLY,
+      handler: async (req, res) => {
+        const body = permanentDeleteSchema.parse(req.body);
+        const actor = { ...actorOf(req), id: authOf(req).user.id };
+        const result = await usersSvc.permanentDelete(
+          actor,
+          idParam(req.params.id),
+          body,
+          auditContext(req),
+          'MANAGER',
+        );
+        sendOk(res, result, {
+          message: `Manager "${result.loginId}" permanently deleted and ID reserved.`,
         });
       },
     },

@@ -6,6 +6,7 @@ import type {
   ClassSessionDto,
   CourseDto,
   RecordedLectureDto,
+  StaffAssessmentDto,
   StudentDto,
   StudyMaterialDto,
   SubjectDto,
@@ -77,12 +78,20 @@ export function AdminOverviewPage() {
     },
   });
 
+  const assessmentsQuery = useQuery({
+    queryKey: ['admin', 'overview', 'assessments'],
+    queryFn: async () => {
+      const { data } = await apiRequest<StaffAssessmentDto[]>('/admin/assessments');
+      return data.length;
+    },
+  });
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-brand-brown">Institute overview</h1>
         <p className="mt-1 text-sm text-brand-muted">
-          Chemistry Point, Jhansi — Students, Teachers, Batches, Courses, Classes, Study Materials & Recorded Lectures.
+          Chemistry Point, Jhansi — Students, Teachers, Batches, Courses, Classes, Study Materials, Recorded Lectures, Tests & Reports.
         </p>
       </div>
 
@@ -90,7 +99,10 @@ export function AdminOverviewPage() {
         <div className="rounded-2xl border border-brand-border bg-brand-surface p-5 shadow-sm">
           <p className="text-xs font-semibold text-brand-muted">Students</p>
           <p className="mt-1 text-2xl font-bold text-brand-brown">
-            {studentsQuery.data ?? '—'}
+            {studentsQuery.data ?? 0}
+          </p>
+          <p className="mt-0.5 text-[11px] text-brand-muted">
+            {(studentsQuery.data ?? 0) === 0 ? 'No students enrolled yet' : 'Real student profiles'}
           </p>
           <Link
             to="/admin/students"
@@ -103,7 +115,10 @@ export function AdminOverviewPage() {
         <div className="rounded-2xl border border-brand-border bg-brand-surface p-5 shadow-sm">
           <p className="text-xs font-semibold text-brand-muted">Teachers</p>
           <p className="mt-1 text-2xl font-bold text-brand-brown">
-            {teachersQuery.data ?? '—'}
+            {teachersQuery.data ?? 0}
+          </p>
+          <p className="mt-0.5 text-[11px] text-brand-muted">
+            {(teachersQuery.data ?? 0) === 0 ? 'No teachers added yet' : 'Assigned faculty'}
           </p>
           <Link
             to="/admin/teachers"
@@ -116,7 +131,10 @@ export function AdminOverviewPage() {
         <div className="rounded-2xl border border-brand-border bg-brand-surface p-5 shadow-sm">
           <p className="text-xs font-semibold text-brand-muted">Batches (Normal + Ranker)</p>
           <p className="mt-1 text-2xl font-bold text-brand-brown">
-            {batchesQuery.data ?? '—'}
+            {batchesQuery.data ?? 0}
+          </p>
+          <p className="mt-0.5 text-[11px] text-brand-muted">
+            {(batchesQuery.data ?? 0) === 0 ? 'No batches created yet' : 'Active institute batches'}
           </p>
           <Link
             to="/admin/batches"
@@ -129,10 +147,13 @@ export function AdminOverviewPage() {
         <div className="rounded-2xl border border-brand-border bg-brand-surface p-5 shadow-sm">
           <p className="text-xs font-semibold text-brand-muted">Courses & Subjects</p>
           <p className="mt-1 text-2xl font-bold text-brand-brown">
-            {coursesQuery.data ?? '—'}{' '}
+            {coursesQuery.data ?? 0}{' '}
             <span className="text-sm font-normal text-brand-muted">
               ({subjectsQuery.data ?? 0} subjects)
             </span>
+          </p>
+          <p className="mt-0.5 text-[11px] text-brand-muted">
+            {(coursesQuery.data ?? 0) === 0 ? 'No courses configured yet' : 'Subjects & courses'}
           </p>
           <Link
             to="/admin/courses"
@@ -145,7 +166,10 @@ export function AdminOverviewPage() {
         <div className="rounded-2xl border border-brand-border bg-brand-surface p-5 shadow-sm">
           <p className="text-xs font-semibold text-brand-muted">Scheduled Classes (IST)</p>
           <p className="mt-1 text-2xl font-bold text-brand-brown">
-            {classesQuery.data ?? '—'}
+            {classesQuery.data ?? 0}
+          </p>
+          <p className="mt-0.5 text-[11px] text-brand-muted">
+            {(classesQuery.data ?? 0) === 0 ? 'No classes scheduled yet' : 'Live & offline classes'}
           </p>
           <Link
             to="/admin/classes"
@@ -158,7 +182,10 @@ export function AdminOverviewPage() {
         <div className="rounded-2xl border border-brand-border bg-brand-surface p-5 shadow-sm">
           <p className="text-xs font-semibold text-brand-muted">Study Materials (Private Bucket)</p>
           <p className="mt-1 text-2xl font-bold text-brand-brown">
-            {materialsQuery.data ?? '—'}
+            {materialsQuery.data ?? 0}
+          </p>
+          <p className="mt-0.5 text-[11px] text-brand-muted">
+            {(materialsQuery.data ?? 0) === 0 ? 'No notes uploaded yet' : 'Authenticated PDF/image notes'}
           </p>
           <Link
             to="/admin/classes"
@@ -171,7 +198,10 @@ export function AdminOverviewPage() {
         <div className="rounded-2xl border border-brand-border bg-brand-surface p-5 shadow-sm">
           <p className="text-xs font-semibold text-brand-muted">Recorded Lectures (YouTube ID)</p>
           <p className="mt-1 text-2xl font-bold text-brand-brown">
-            {lecturesQuery.data ?? '—'}
+            {lecturesQuery.data ?? 0}
+          </p>
+          <p className="mt-0.5 text-[11px] text-brand-muted">
+            {(lecturesQuery.data ?? 0) === 0 ? 'No recorded lectures yet' : 'Sanitized video lectures'}
           </p>
           <Link
             to="/admin/classes"
@@ -179,6 +209,20 @@ export function AdminOverviewPage() {
           >
             Manage recorded lectures →
           </Link>
+        </div>
+
+        <div className="rounded-2xl border border-brand-border bg-brand-surface p-5 shadow-sm">
+          <p className="text-xs font-semibold text-brand-muted">Tests, Quizzes & Reports</p>
+          <p className="mt-1 text-2xl font-bold text-brand-brown">
+            {assessmentsQuery.data ?? 0}
+          </p>
+          <p className="mt-0.5 text-[11px] text-brand-muted">
+            {(assessmentsQuery.data ?? 0) === 0 ? 'No assessments created yet' : 'Assessments & institute reports'}
+          </p>
+          <div className="mt-2 flex gap-3 text-xs font-bold text-brand-brown underline">
+            <Link to="/admin/assessments">Tests & Quizzes →</Link>
+            <Link to="/admin/reports">Reports →</Link>
+          </div>
         </div>
       </div>
     </div>

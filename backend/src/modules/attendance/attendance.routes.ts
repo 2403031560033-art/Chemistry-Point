@@ -20,6 +20,23 @@ const ADMIN_ONLY = access(['ADMIN']);
 const TEACHER_ONLY = access(['TEACHER']);
 const STUDENT_ONLY = access(['STUDENT']);
 
+/**
+ * Single documented constant for the teacher attendance correction window (in days from the class scheduledStart).
+ * - Applies ONLY to `TEACHER` accounts (teachers can correct already-saved attendance for up to 7 days after the class).
+ * - `ADMIN` has NO time limit and can correct attendance at any time with a mandatory reason.
+ */
+export const TEACHER_ATTENDANCE_CORRECTION_WINDOW_DAYS = 7;
+
+function assertTeacherWithinCorrectionWindow(actorRole: Role, scheduledStart: Date): void {
+  if (actorRole !== 'TEACHER') return;
+  const maxAgeMs = TEACHER_ATTENDANCE_CORRECTION_WINDOW_DAYS * 24 * 60 * 60_000;
+  if (Date.now() - scheduledStart.getTime() > maxAgeMs) {
+    throw forbidden(
+      `Teachers can only correct saved attendance within ${TEACHER_ATTENDANCE_CORRECTION_WINDOW_DAYS} days of the class. Ask an Admin to make older corrections.`,
+    );
+  }
+}
+
 const attendanceStatusEnum = z.enum(['PRESENT', 'ABSENT', 'LATE', 'EXCUSED']);
 
 const optionalNote = z.preprocess(
@@ -286,6 +303,7 @@ export class AttendanceService {
           });
           createdCount += 1;
         } else if (existing.status !== entry.status || (existing.note ?? null) !== nextNote) {
+          assertTeacherWithinCorrectionWindow(actor.role, cls.scheduledStart);
           if (!correctionReason || correctionReason.length < 3) {
             throw badRequest(
               ErrorCode.VALIDATION_ERROR,
@@ -361,12 +379,13 @@ export class AttendanceService {
   ) {
     const existing = await this.prisma.attendanceRecord.findUnique({
       where: { id: recordId },
-      include: { class: { select: { id: true, batchId: true } } },
+      include: { class: { select: { id: true, batchId: true, scheduledStart: true } } },
     });
     if (!existing) throw notFound('Attendance record not found.');
 
     if (actor.role === 'TEACHER') {
       await Policy.assertTeacherAssignedToBatch(this.prisma, actor, existing.class.batchId);
+      assertTeacherWithinCorrectionWindow(actor.role, existing.class.scheduledStart);
     }
 
     const nextNote = input.note !== undefined ? input.note : existing.note;

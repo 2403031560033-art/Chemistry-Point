@@ -23,6 +23,9 @@
     "db:migrate:dev": "npm run db:migrate:dev -w backend",
     "db:reset:test": "npm run db:reset:test -w backend",
     "admin:bootstrap": "npm run admin:bootstrap -w backend",
-    "admin:recover": "npm run admin:recover -w backend --"
+    "admin:recover": "npm run admin:recover -w backend --",
+    "seed:demo": "npm run seed:demo -w backend",
+    "backup:db": "npm run backup:db -w backend",
+    "restore:db": "npm run restore:db -w backend --"
   }
 }

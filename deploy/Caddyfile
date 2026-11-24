@@ -1,0 +1,39 @@
+# CoachingOS — Caddyfile (Automatic Let's Encrypt HTTPS + Static Frontend + API Reverse Proxy)
+# Required environment variables passed to Caddy container:
+#   APP_DOMAIN    (e.g. portal.chemistrypoint.in)
+#   SUPABASE_HOST (e.g. your-project-ref.supabase.co)
+
+{$APP_DOMAIN} {
+  encode zstd gzip
+
+  header {
+    # Strict Content-Security-Policy (Phase 8B-2 D-54):
+    # - frame-src allows ONLY https://www.youtube-nocookie.com
+    # - connect-src allows same-origin API ('self') and the configured Supabase Storage host
+    # - img-src allows 'self', data:, blob:, and the configured Supabase Storage host
+    # - frame-ancestors 'none' blocks clickjacking
+    Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://{$SUPABASE_HOST}; connect-src 'self' https://{$SUPABASE_HOST}; frame-src https://www.youtube-nocookie.com; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    X-Content-Type-Options "nosniff"
+    Referrer-Policy "strict-origin-when-cross-origin"
+    X-Frame-Options "DENY"
+    Permissions-Policy "camera=(self), microphone=(), geolocation=()"
+    Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    -Server
+  }
+
+  # Proxy API requests to the backend container
+  handle /api/v1/* {
+    reverse_proxy backend:5000 {
+      health_uri /api/v1/ready
+      health_interval 15s
+      health_timeout 5s
+    }
+  }
+
+  # Serve static React SPA build with client-side router fallback
+  handle {
+    root * /srv/frontend
+    try_files {path} /index.html
+    file_server
+  }
+}

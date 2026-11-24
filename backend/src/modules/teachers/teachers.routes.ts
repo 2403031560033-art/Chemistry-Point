@@ -7,6 +7,8 @@ import { ErrorCode, badRequest, conflict, notFound } from '../../lib/errors.js';
 import { sendOk } from '../../lib/http.js';
 import { assertPasswordAcceptable, hashPassword } from '../../lib/password.js';
 import { AuditAction, writeAudit, type AuditActor, type AuditContext } from '../audit/audit.service.js';
+import { permanentDeleteSchema } from '../users/users.routes.js';
+import { UsersService, assertLoginIdNotReserved } from '../users/users.service.js';
 import {
   loginIdSchema,
   nameSchema,
@@ -157,8 +159,10 @@ export class TeachersService {
   ): Promise<TeacherUser> {
     assertPasswordAcceptable(input.initialPassword, input.loginId);
     const passwordHash = await hashPassword(input.initialPassword);
+    const loginIdNormalized = normalizeLoginId(input.loginId);
     try {
       return await this.prisma.$transaction(async (tx) => {
+        await assertLoginIdNotReserved(tx, loginIdNormalized);
         await this.assertValidSubject(input.subjectId, tx);
         const batchIds = await this.assertValidBatches(input.batchIds ?? [], tx);
 
@@ -166,7 +170,7 @@ export class TeachersService {
           data: {
             role: 'TEACHER',
             loginId: input.loginId,
-            loginIdNormalized: normalizeLoginId(input.loginId),
+            loginIdNormalized,
             name: input.name,
             email: input.email ?? null,
             phone: input.phone ?? null,
@@ -280,8 +284,10 @@ export class TeachersService {
         if (input.email !== undefined) userUpdate.email = input.email;
         if (input.phone !== undefined) userUpdate.phone = input.phone;
         if (input.loginId !== undefined && input.loginId !== before.loginId) {
+          const nextNorm = normalizeLoginId(input.loginId);
+          await assertLoginIdNotReserved(tx, nextNorm);
           userUpdate.loginId = input.loginId;
-          userUpdate.loginIdNormalized = normalizeLoginId(input.loginId);
+          userUpdate.loginIdNormalized = nextNorm;
         }
 
         if (input.subjectId !== undefined || input.qualification !== undefined) {
@@ -453,6 +459,7 @@ function idParam(raw: unknown): string {
 
 export function adminTeacherRoutes(deps: AppDeps): RouteDef[] {
   const svc = new TeachersService(deps.prisma);
+  const usersSvc = new UsersService(deps.prisma);
 
   return [
     {
@@ -520,6 +527,25 @@ export function adminTeacherRoutes(deps: AppDeps): RouteDef[] {
         const actor = { ...actorOf(req), id: req.auth!.user.id };
         const teacher = await svc.setAssignedBatches(actor, idParam(req.params.id), body.batchIds, auditContext(req));
         sendOk(res, toTeacherDto(teacher), { message: 'Teacher batch assignments updated.' });
+      },
+    },
+    {
+      method: 'delete',
+      path: '/admin/teachers/:id',
+      access: ADMIN_ONLY,
+      handler: async (req, res) => {
+        const body = permanentDeleteSchema.parse(req.body);
+        const actor = { ...actorOf(req), id: req.auth!.user.id };
+        const result = await usersSvc.permanentDelete(
+          actor,
+          idParam(req.params.id),
+          body,
+          auditContext(req),
+          'TEACHER',
+        );
+        sendOk(res, result, {
+          message: `Teacher "${result.loginId}" permanently deleted and ID reserved.`,
+        });
       },
     },
   ];

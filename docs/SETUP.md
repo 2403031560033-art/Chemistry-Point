@@ -19,6 +19,7 @@ Required variables validated at startup by `backend/src/config/env.ts` (Zod):
 - `CLIENT_ORIGIN` — comma-separated browser origin allowlist (e.g. `http://localhost:5173`)
 - `COOKIE_SECURE` — `true` required when `NODE_ENV=production`
 - `LOGIN_IP_MAX_FAILURES` — generous per-IP failed-login threshold (default `300` per `LOGIN_IP_WINDOW_SECONDS=900`, D-46; no account lockout)
+- `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_BUCKET_MATERIALS` — private Supabase Storage configuration (example: `SUPABASE_BUCKET_MATERIALS=materials`; the bucket name is only whatever the `SUPABASE_BUCKET_MATERIALS` env variable holds)
 - `APP_TIMEZONE` — `Asia/Kolkata`
 
 There are **no email provider variables** in Version 1 (D-02).
@@ -65,10 +66,12 @@ Behaviour:
 5. Appends an `ADMIN_RECOVERY_CLI` row to `AuditLog`.
 
 ## 6. Starting the API Server, Frontend & Repeatable BullMQ Background Jobs
-CoachingOS runs three repeatable BullMQ background jobs backed by Redis:
+CoachingOS runs five repeatable BullMQ background jobs backed by Redis:
 1. **`assessment-auto-submit`** (scheduler ID `assessment-auto-submit-every-1m`, runs every 60s) — auto-submits expired `IN_PROGRESS` test/subjective attempts.
 2. **`subjective-photo-cleanup`** (scheduler ID `subjective-photo-cleanup-daily`, runs every 24h) — deletes answer photos from private Supabase Storage 60 days after `resultsPublishedAt` (or 120 days after test `endAt` if results are never published).
-3. **`fee-reminder-queue`** (scheduler ID `fee-reminder-daily`, runs every 24h) — generates idempotent in-app fee reminders 5 days before an unpaid instalment's due date, on the due date, and every 7 days while overdue.
+3. **`fee-reminder-queue`** (scheduler ID `fee-reminder-daily`, runs every 24h) — generates idempotent in-app fee reminders and fee notifications 5 days before an unpaid instalment's due date, on the due date, and every 7 days while overdue.
+4. **`student-notification-sweep`** (scheduler ID `student-notification-sweep-every-5m`, runs every 5m) — generates idempotent in-app notifications for published `LIVE` classes and `TEST`/`SUBJECTIVE` tests starting within the next 24 hours (plus `LIVE` classes currently live and open `QUIZ` assessments).
+5. **`student-notification-cleanup`** (scheduler ID `student-notification-cleanup-daily`, runs every 24h) — deletes in-app notifications older than 90 days.
 
 ### Exact start commands
 - **Start API server + embedded BullMQ workers (default single-process mode):**

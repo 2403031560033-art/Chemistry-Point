@@ -11,6 +11,7 @@ import {
   type TeacherDto,
   type UserStatus,
 } from '../../lib/api/types';
+import { PermanentDeleteModal, type PermanentDeleteTarget } from './PermanentDeleteModal';
 
 const LOGIN_ID_REGEX = /^[A-Za-z0-9._-]{3,32}$/;
 
@@ -77,6 +78,7 @@ export function AdminTeachersPage() {
   const [assignBatchIds, setAssignBatchIds] = useState<string[]>([]);
   const [resetTarget, setResetTarget] = useState<TeacherDto | null>(null);
   const [resetPasswordValue, setResetPasswordValue] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<PermanentDeleteTarget | null>(null);
 
   const subjectsQuery = useQuery({
     queryKey: ['admin', 'subjects', 'for-teachers'],
@@ -661,6 +663,21 @@ export function AdminTeachersPage() {
                             Archive
                           </button>
                         ) : null}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDeleteTarget({
+                              id: t.id,
+                              loginId: t.loginId,
+                              name: t.name,
+                              role: 'TEACHER',
+                              endpoint: `/admin/teachers/${t.id}`,
+                            })
+                          }
+                          className="rounded-lg border border-brand-error bg-brand-error/10 px-2.5 py-1 text-xs font-bold text-brand-error hover:bg-brand-error/20"
+                        >
+                          Delete permanently
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -893,6 +910,23 @@ export function AdminTeachersPage() {
             </div>
           </div>
         </div>
+      ) : null}
+
+      {deleteTarget ? (
+        <PermanentDeleteModal
+          target={deleteTarget}
+          onClose={() => setDeleteTarget(null)}
+          onDeleted={(msg) => {
+            setDeleteTarget(null);
+            setBanner({ kind: 'success', text: msg });
+            void queryClient.invalidateQueries({ queryKey: ['admin', 'teachers'] });
+          }}
+          onArchiveInstead={() => {
+            const id = deleteTarget.id;
+            setDeleteTarget(null);
+            statusMutation.mutate({ id, status: 'ARCHIVED' });
+          }}
+        />
       ) : null}
     </div>
   );

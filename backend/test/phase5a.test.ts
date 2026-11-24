@@ -385,6 +385,35 @@ describe('Phase 5A — Attendance & Batch Exam Track (D-16b to D-16f)', () => {
       },
     });
     expect(audit).not.toBeNull();
+
+    // Move class scheduledStart 10 days into the past (> TEACHER_ATTENDANCE_CORRECTION_WINDOW_DAYS = 7):
+    // Teacher is refused (403), while Admin has NO time limit and succeeds (200).
+    await h.prisma.classSession.update({
+      where: { id: classId },
+      data: {
+        scheduledStart: new Date(Date.now() - 10 * 24 * 60 * 60_000),
+        scheduledEnd: new Date(Date.now() - 10 * 24 * 60 * 60_000 + 60 * 60_000),
+      },
+    });
+
+    const teacherLateCorrection = await request(h.app)
+      .patch(`/api/v1/teacher/attendance/${recA1Id}`)
+      .set('Authorization', `Bearer ${fx.tchAToken}`)
+      .send({
+        status: 'PRESENT',
+        reason: 'Teacher trying to edit after 7-day window',
+      });
+    expect(teacherLateCorrection.status).toBe(403);
+
+    const adminUnlimitedCorrection = await request(h.app)
+      .patch(`/api/v1/admin/attendance/${recA1Id}`)
+      .set('Authorization', `Bearer ${fx.admToken}`)
+      .send({
+        status: 'PRESENT',
+        reason: 'Admin override after 7-day teacher window (no time limit for Admin)',
+      });
+    expect(adminUnlimitedCorrection.status).toBe(200);
+    expect(adminUnlimitedCorrection.body.data.status).toBe('PRESENT');
   });
 
   it('4. Permissions & Student own attendance view (D-16c): teacher denied on unassigned batch (403); student sees ONLY own attendance & per-batch percentage', async () => {

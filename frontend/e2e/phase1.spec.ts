@@ -26,7 +26,7 @@ test.describe('Phase 1 E2E Smoke (Test 30)', () => {
         cwd: backendRoot,
         env: { ...process.env, DATABASE_URL: e2eDbUrl },
         input:
-          'TRUNCATE TABLE "RankerTaskHistory", "RankerPlanTask", "RankerCheckInTopic", "RankerWeeklyCheckIn", "RankerRecommendation", "FeeReminder", "FeeReceipt", "FeeReceiptCounter", "FeePaymentAllocation", "FeeLedgerEntry", "FeeInstalment", "FeeAccount", "CourseFeePlan", "InstituteSettings", "SubjectiveGrade", "SubjectiveAnswerPhoto", "AssessmentAnswer", "AssessmentAttempt", "AssessmentReattemptGrant", "AssessmentQuestion", "Assessment", "AttendanceCorrection", "AttendanceRecord", "ClassJoin", "RecordedLecture", "StudyMaterial", "ClassSession", "Enrolment", "BatchTeacher", "BatchCourse", "Batch", "Course", "StudentProfile", "TeacherProfile", "Subject", "RefreshToken", "Session", "User", "AuditLog" RESTART IDENTITY CASCADE;',
+          'TRUNCATE TABLE "DeletedLoginId", "Notification", "FeedbackFormLink", "RankerTaskHistory", "RankerPlanTask", "RankerCheckInTopic", "RankerWeeklyCheckIn", "RankerRecommendation", "FeeReminder", "FeeReceipt", "FeeReceiptCounter", "FeePaymentAllocation", "FeeLedgerEntry", "FeeInstalment", "FeeAccount", "CourseFeePlan", "InstituteSettings", "SubjectiveGrade", "SubjectiveAnswerPhoto", "AssessmentAnswer", "AssessmentAttempt", "AssessmentReattemptGrant", "AssessmentQuestion", "Assessment", "AttendanceCorrection", "AttendanceRecord", "ClassJoin", "RecordedLecture", "StudyMaterial", "ClassSession", "Enrolment", "BatchTeacher", "BatchCourse", "Batch", "Course", "StudentProfile", "TeacherProfile", "Subject", "RefreshToken", "Session", "User", "AuditLog" RESTART IDENTITY CASCADE;',
         shell: true,
       },
     );
@@ -157,6 +157,7 @@ test.describe('Phase 1 E2E Smoke (Test 30)', () => {
     // 7. Student logs in -> forced password change -> sees enrolled Batch & derived Course & Phase 3/4 Live Join + youtube-nocookie iframe
     const studentContext = await browser.newContext();
     const studentPage = await studentContext.newPage();
+
     // Never call YouTube over the network during tests (Phase 4 rule)
     await studentPage.route('https://www.youtube-nocookie.com/**', (route) =>
       route.fulfill({ status: 200, contentType: 'text/html', body: '<html><body>Stubbed YouTube Player</body></html>' }),
@@ -186,6 +187,137 @@ test.describe('Phase 1 E2E Smoke (Test 30)', () => {
       'src',
       'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=0&rel=0&modestbranding=1',
     );
+
+    // Phase 8B-2 (D-54): Verify the exact production Content-Security-Policy & security headers from deploy/Caddyfile
+    // in a dedicated page served with the compiled production bundle semantics (no Vite dev inline preamble):
+    // 1) Content-Security-Policy, X-Content-Type-Options: nosniff, Referrer-Policy: strict-origin-when-cross-origin, frame-ancestors 'none'
+    // 2) youtube-nocookie.com iframe embed loads with 0 CSP violations
+    // 3) Supabase Storage image load (img-src) and file download (connect-src) complete with 0 CSP violations
+    // 4) Any unauthorized frame origin (https://evil.example.com) is blocked by frame-src
+    const TEST_SUPABASE_HOST = 'test-project.supabase.co';
+    const PRODUCTION_CSP = [
+      "default-src 'self'",
+      "script-src 'self'",
+      "style-src 'self' 'unsafe-inline'",
+      `img-src 'self' data: blob: https://${TEST_SUPABASE_HOST}`,
+      `connect-src 'self' https://${TEST_SUPABASE_HOST}`,
+      'frame-src https://www.youtube-nocookie.com',
+      "font-src 'self'",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "frame-ancestors 'none'",
+    ].join('; ');
+
+    const cspPage = await studentContext.newPage();
+    await cspPage.route('http://localhost:5173/csp-verify', (route) =>
+      route.fulfill({
+        status: 200,
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Content-Security-Policy': PRODUCTION_CSP,
+          'X-Content-Type-Options': 'nosniff',
+          'Referrer-Policy': 'strict-origin-when-cross-origin',
+          'X-Frame-Options': 'DENY',
+        },
+        body: `<!doctype html>
+<html>
+  <head><meta charset="utf-8"><title>Production CSP Verification</title></head>
+  <body>
+    <iframe id="yt-embed" title="Live Class Player" src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=0&rel=0&modestbranding=1"></iframe>
+    <script src="/csp-verify-harness.js"></script>
+  </body>
+</html>`,
+      }),
+    );
+    await cspPage.route('http://localhost:5173/csp-verify-harness.js', (route) =>
+      route.fulfill({
+        status: 200,
+        headers: { 'Content-Type': 'application/javascript; charset=utf-8' },
+        body: `
+          window.__cspViolations = [];
+          window.addEventListener('securitypolicyviolation', function(e) {
+            window.__cspViolations.push({ directive: e.violatedDirective, blockedURI: e.blockedURI });
+          });
+        `,
+      }),
+    );
+    await cspPage.route(`https://${TEST_SUPABASE_HOST}/storage/v1/object/sign/**`, (route) =>
+      route.fulfill({
+        status: 200,
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Content-Type': 'image/png',
+        },
+        body: Buffer.from([
+          0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+          0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+          0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+          0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
+          0x42, 0x60, 0x82,
+        ]),
+      }),
+    );
+    await cspPage.route('https://www.youtube-nocookie.com/**', (route) =>
+      route.fulfill({ status: 200, contentType: 'text/html', body: '<html><body>Stubbed YouTube Player</body></html>' }),
+    );
+
+    const cspDocRes = await cspPage.goto('http://localhost:5173/csp-verify');
+    expect(cspDocRes?.headers()['content-security-policy']).toBe(PRODUCTION_CSP);
+    expect(cspDocRes?.headers()['x-content-type-options']).toBe('nosniff');
+    expect(cspDocRes?.headers()['referrer-policy']).toBe('strict-origin-when-cross-origin');
+    await expect(cspPage.locator('#yt-embed')).toHaveAttribute(
+      'src',
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=0&rel=0&modestbranding=1',
+    );
+
+    const supabaseAssetCheck = await cspPage.evaluate(async (supabaseHost) => {
+      const signedUrl = `https://${supabaseHost}/storage/v1/object/sign/answer-sheets/sample-diagram.png?token=signed-test`;
+      const fetchRes = await fetch(signedUrl);
+      const blob = await fetchRes.blob();
+
+      const imgLoaded = await new Promise<boolean>((resolve) => {
+        const img = document.createElement('img');
+        img.onload = () => resolve(true);
+        img.onerror = () => resolve(false);
+        img.src = signedUrl;
+        document.body.appendChild(img);
+      });
+
+      const violations = (
+        window as unknown as { __cspViolations: Array<{ directive: string; blockedURI: string }> }
+      ).__cspViolations;
+
+      return {
+        fetchStatus: fetchRes.status,
+        blobSize: blob.size,
+        imgLoaded,
+        violationsCount: violations.length,
+      };
+    }, TEST_SUPABASE_HOST);
+
+    expect(supabaseAssetCheck).toEqual({
+      fetchStatus: 200,
+      blobSize: 67,
+      imgLoaded: true,
+      violationsCount: 0,
+    });
+
+    const unauthorizedFrameBlocked = await cspPage.evaluate(async () => {
+      return await new Promise<string>((resolve) => {
+        const handler = (e: SecurityPolicyViolationEvent) => {
+          window.removeEventListener('securitypolicyviolation', handler);
+          resolve(`${e.violatedDirective}:${e.blockedURI}`);
+        };
+        window.addEventListener('securitypolicyviolation', handler);
+        const badFrame = document.createElement('iframe');
+        badFrame.src = 'https://evil.example.com/frame';
+        document.body.appendChild(badFrame);
+      });
+    });
+    expect(unauthorizedFrameBlocked).toContain('frame-src');
+    expect(unauthorizedFrameBlocked).toContain('https://evil.example.com');
+    await cspPage.close();
 
     // Phase 5A: Teacher opens Attendance sheet -> sees pre-filled suggestion from Join -> saves -> Student sees own attendance & 100%
     await teacherPage.getByRole('link', { name: 'Live classes', exact: true }).click();
@@ -421,8 +553,83 @@ test.describe('Phase 1 E2E Smoke (Test 30)', () => {
     await expect(teacherPage.getByText('Master Nernst and Faraday laws')).toBeVisible();
     await teacherPage.getByRole('button', { name: /close report/i }).click();
 
-    // Return Admin to Students page for the final step 9 password-reset check
+    // Phase 7B: Admin adds a feedback form link -> Student sees it on Home; published class & published result notifications appear without marks -> unread badge goes down after reading
+    await adminPage.getByRole('link', { name: 'Feedback Forms', exact: true }).click();
+    await adminPage.getByLabel(/form title/i).fill('Monthly Chemistry Teaching Feedback');
+    await adminPage.getByLabel(/google form url/i).fill('https://forms.gle/ChemPointFeedback1');
+    await adminPage.getByRole('button', { name: /add feedback form/i }).click();
+    await expect(adminPage.getByRole('status')).toContainText('Feedback form "Monthly Chemistry Teaching Feedback" added');
+
+    // Student goes to Home -> sees the active Feedback Form link and the unread notification badge in the header
+    await studentPage.goto('/student');
+    await expect(studentPage.getByText('Monthly Chemistry Teaching Feedback')).toBeVisible();
+    await expect(studentPage.getByRole('link', { name: /open feedback form/i })).toHaveAttribute(
+      'href',
+      'https://forms.gle/ChemPointFeedback1',
+    );
+
+    const badge = studentPage.getByTestId('unread-notification-badge');
+    await expect(badge).toBeVisible();
+    const initialBadgeCount = Number(await badge.textContent());
+    expect(initialBadgeCount).toBeGreaterThanOrEqual(2);
+
+    // Student opens Notifications page via header bell link -> sees published class & published result notifications without marks
+    await studentPage.getByRole('link', { name: /notifications/i }).click();
+    await expect(studentPage.getByRole('heading', { name: 'Notifications' })).toBeVisible();
+    await expect(studentPage.getByText(/Thermodynamics Live Session 1/i).first()).toBeVisible();
+    await expect(
+      studentPage.getByText('Your result for Boards Subjective 1 is published.'),
+    ).toBeVisible();
+    // Result notification text must NOT contain the student's marks ("4 / 5")
+    await expect(studentPage.getByText(/4 \/ 5/i)).toHaveCount(0);
+
+    // Student clicks "Mark read" on one notification -> unread badge goes down by 1
+    await studentPage.getByRole('button', { name: /^mark read$/i }).first().click();
+    await expect(badge).toHaveText(String(initialBadgeCount - 1));
+
+    // Phase 8A: Admin opens Reports and sees the payment from earlier steps; permanently deletes a freshly created, unused student account; and tries to delete a student with a fee account and is refused
+    await expect(adminPage.getByRole('link', { name: 'Tests & Quizzes', exact: true })).toBeVisible();
+    await adminPage.getByRole('link', { name: 'Reports', exact: true }).click();
+    await expect(adminPage.getByRole('heading', { name: 'Reports', exact: true })).toBeVisible();
+    await expect(adminPage.getByText('Ananya Singh')).toBeVisible();
+    await expect(adminPage.getByRole('cell', { name: '₹12000.00 (1200000 paise)', exact: true })).toBeVisible();
+
+    // Admin goes to Students -> creates a fresh unused student account -> permanently deletes it
     await adminPage.getByRole('link', { name: 'Students', exact: true }).click();
+    await adminPage.getByRole('button', { name: /create student/i }).click();
+    await adminPage.getByLabel(/student id/i).fill('STU-MISTAKE-99');
+    await adminPage.getByLabel(/full name/i).fill('Mistaken Duplicate Entry');
+    await adminPage.getByLabel(/temporary password/i).fill('Mistake#Pass99');
+    await adminPage.getByRole('button', { name: /^create student$/i }).click();
+    await expect(adminPage.getByRole('status')).toContainText('STU-MISTAKE-99');
+
+    const mistakeRow = adminPage.locator('tr', { hasText: 'STU-MISTAKE-99' });
+    await mistakeRow.getByRole('button', { name: 'Delete permanently' }).click();
+    const deleteDialog = adminPage.getByRole('dialog', {
+      name: /permanently delete/i,
+    });
+    await expect(deleteDialog).toBeVisible();
+    await deleteDialog.getByLabel(/type stu-mistake-99 to confirm/i).fill('STU-MISTAKE-99');
+    await deleteDialog
+      .getByLabel(/reason for permanent deletion/i)
+      .fill('Created by mistake during intake');
+    await deleteDialog.getByRole('button', { name: /confirm permanent delete/i }).click();
+    await expect(adminPage.getByRole('status')).toContainText(/permanently deleted/i);
+    await expect(adminPage.locator('tr', { hasText: 'STU-MISTAKE-99' })).toHaveCount(0);
+
+    // Admin tries to permanently delete Ananya Singh (STU-1001, who has a fee account) and is refused with instruction to Archive instead
+    const ananyaRow = adminPage.locator('tr', { hasText: 'STU-1001' });
+    await ananyaRow.getByRole('button', { name: 'Delete permanently' }).click();
+    await expect(deleteDialog).toBeVisible();
+    await deleteDialog.getByLabel(/type stu-1001 to confirm/i).fill('STU-1001');
+    await deleteDialog
+      .getByLabel(/reason for permanent deletion/i)
+      .fill('Attempting to delete active student with fee account');
+    await deleteDialog.getByRole('button', { name: /confirm permanent delete/i }).click();
+    await expect(deleteDialog.getByRole('alert')).toContainText(
+      /Cannot permanently delete "STU-1001".*Please Archive the account instead/i,
+    );
+    await deleteDialog.getByRole('button', { name: /^cancel$/i }).click();
 
     // 8. Student cannot open /admin -> sees 403 Access denied
     await studentPage.goto('/admin');

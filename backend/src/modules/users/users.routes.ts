@@ -52,6 +52,13 @@ const statusSchema = z
   })
   .strict();
 
+export const permanentDeleteSchema = z
+  .object({
+    confirmLoginId: z.string().trim().min(1, 'Please type the person login ID to confirm deletion.').max(64),
+    reason: z.string().trim().min(1, 'A reason is required for permanent deletion.').max(500),
+  })
+  .strict();
+
 const listQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
@@ -127,6 +134,23 @@ export function userRoutes(deps: AppDeps): RouteDef[] {
         const body = statusSchema.parse(req.body);
         const user = await service.changeStatus(admin(req), idParam(req.params.id), body.status, body.reason, auditContext(req));
         sendOk(res, toUserDto(user), { message: 'Status updated.' });
+      },
+    },
+    {
+      method: 'delete',
+      path: '/admin/users/:id',
+      access: ADMIN_ONLY,
+      handler: async (req, res) => {
+        const body = permanentDeleteSchema.parse(req.body);
+        const result = await service.permanentDelete(
+          admin(req),
+          idParam(req.params.id),
+          body,
+          auditContext(req),
+        );
+        sendOk(res, result, {
+          message: `Account "${result.loginId}" permanently deleted and ID reserved.`,
+        });
       },
     },
   ];

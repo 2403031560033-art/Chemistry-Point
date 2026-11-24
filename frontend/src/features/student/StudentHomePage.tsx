@@ -5,6 +5,7 @@ import type {
   BatchDto,
   ClassSessionDto,
   CourseDto,
+  FeedbackFormLinkDto,
   StudentFeesViewDto,
 } from '../../lib/api/types';
 import { formatIstSchedule } from '../admin/AdminClassesPage';
@@ -44,8 +45,19 @@ export function StudentHomePage() {
     refetchInterval: 60_000,
   });
 
+  const feedbackFormsQuery = useQuery({
+    queryKey: ['student', 'feedback-forms'],
+    queryFn: async () => {
+      const { data } = await apiRequest<{ forms: FeedbackFormLinkDto[] }>(
+        '/student/feedback-forms',
+      );
+      return data.forms;
+    },
+  });
+
   const tomorrowClasses = tomorrowQuery.data ?? [];
   const feeWarnings = feesQuery.data?.activeWarnings ?? [];
+  const feedbackForms = feedbackFormsQuery.data ?? [];
 
   return (
     <div className="space-y-5">
@@ -189,6 +201,43 @@ export function StudentHomePage() {
           </div>
         )}
       </section>
+
+      {feedbackForms.length > 0 ? (
+        <section
+          aria-label="Feedback Forms"
+          className="rounded-2xl border border-brand-border bg-brand-surface p-5 shadow-sm space-y-3"
+        >
+          <div>
+            <h2 className="text-base font-bold text-brand-text">Feedback Forms</h2>
+            <p className="text-xs text-brand-muted">
+              Share your feedback with Chemistry Point using the official Google Forms below.
+            </p>
+          </div>
+          <ul className="space-y-2 text-xs">
+            {feedbackForms.map((f) => (
+              <li
+                key={f.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-border bg-brand-beige/40 px-3.5 py-2.5"
+              >
+                <div>
+                  <span className="font-bold text-brand-brown">{f.title}</span>
+                  {f.description ? (
+                    <p className="mt-0.5 text-brand-muted">{f.description}</p>
+                  ) : null}
+                </div>
+                <a
+                  href={f.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-xl bg-brand-brown px-3 py-1.5 font-bold text-brand-surface hover:bg-brand-brown-hover"
+                >
+                  Open feedback form ↗
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </div>
   );
 }
