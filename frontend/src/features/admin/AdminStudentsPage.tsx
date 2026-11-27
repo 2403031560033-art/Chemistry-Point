@@ -10,6 +10,11 @@ import {
   type StudentDto,
   type UserStatus,
 } from '../../lib/api/types';
+import {
+  ActionMenu,
+  CompactBatchChips,
+  buildAccountActionMenuItems,
+} from '../../components/ui/ActionMenu';
 import { PermanentDeleteModal, type PermanentDeleteTarget } from './PermanentDeleteModal';
 
 const LOGIN_ID_REGEX = /^[A-Za-z0-9._-]{3,32}$/;
@@ -719,32 +724,24 @@ export function AdminStudentsPage() {
                           .join(' • ') || '—'}
                       </div>
                     </td>
-                    <td className="py-3 pr-4 text-xs">
-                      {s.activeBatches.length > 0 ? (
-                        <div className="flex flex-wrap gap-1">
-                          {s.activeBatches.map((b) => (
-                            <span
-                              key={b.enrolmentId}
-                              className={`rounded-full px-2 py-0.5 font-semibold ${
-                                b.type === 'RANKER'
-                                  ? 'bg-brand-brown text-brand-surface'
-                                  : 'bg-brand-blue-pale text-brand-text'
-                              }`}
-                            >
-                              {b.name} ({b.code})
-                            </span>
-                          ))}
-                        </div>
-                      ) : (
-                        <span className="text-brand-muted">Not enrolled</span>
-                      )}
+                    <td className="py-2.5 pr-4 text-xs">
+                      <CompactBatchChips
+                        personName={s.name}
+                        batches={s.activeBatches.map((b) => ({
+                          id: b.enrolmentId,
+                          name: b.name,
+                          code: b.code,
+                          type: b.type,
+                        }))}
+                        emptyLabel="Not enrolled"
+                      />
                     </td>
-                    <td className="py-3 pr-4 text-xs text-brand-muted">
+                    <td className="py-2.5 pr-4 text-xs text-brand-muted">
                       {s.derivedCourses.length > 0
                         ? s.derivedCourses.map((c) => c.title).join(', ')
                         : '—'}
                     </td>
-                    <td className="py-3 pr-4">
+                    <td className="py-2.5 pr-4">
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                           s.status === 'ACTIVE'
@@ -757,86 +754,50 @@ export function AdminStudentsPage() {
                         {s.status}
                       </span>
                     </td>
-                    <td className="py-3 text-right">
-                      <div className="inline-flex flex-wrap justify-end gap-1.5">
+                    <td className="py-2 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1.5">
                         <button
                           type="button"
                           onClick={() => setDetailStudentId(s.id)}
-                          className="rounded-lg bg-brand-blue-pale px-2.5 py-1 text-xs font-bold text-brand-text hover:bg-brand-blue"
+                          className="inline-flex min-h-[44px] items-center rounded-xl bg-brand-blue-pale px-3 py-1.5 text-xs font-bold text-brand-text transition hover:bg-brand-blue"
                         >
                           Detail & enrolments
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingStudent(s);
-                            editForm.reset({
-                              loginId: s.loginId,
-                              name: s.name,
-                              guardianName: s.guardianName ?? '',
-                              guardianPhone: s.guardianPhone ?? '',
-                              dateOfJoining: s.dateOfJoining ?? '',
-                              email: s.email ?? '',
-                              phone: s.phone ?? '',
-                              notes: s.notes ?? '',
-                            });
-                          }}
-                          className="rounded-lg border border-brand-border bg-white px-2.5 py-1 text-xs font-semibold text-brand-text"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setResetTarget(s);
-                            setResetPasswordValue('');
-                          }}
-                          className="rounded-lg border border-brand-border bg-white px-2.5 py-1 text-xs font-semibold text-brand-text"
-                        >
-                          Reset password
-                        </button>
-                        {s.status !== 'ACTIVE' ? (
-                          <button
-                            type="button"
-                            onClick={() => statusMutation.mutate({ id: s.id, status: 'ACTIVE' })}
-                            className="rounded-lg border border-brand-success/40 px-2.5 py-1 text-xs font-semibold text-brand-success"
-                          >
-                            Activate
-                          </button>
-                        ) : null}
-                        {s.status === 'ACTIVE' ? (
-                          <button
-                            type="button"
-                            onClick={() => statusMutation.mutate({ id: s.id, status: 'INACTIVE' })}
-                            className="rounded-lg border border-brand-warning/40 px-2.5 py-1 text-xs font-semibold text-brand-warning"
-                          >
-                            Deactivate
-                          </button>
-                        ) : null}
-                        {s.status !== 'ARCHIVED' ? (
-                          <button
-                            type="button"
-                            onClick={() => statusMutation.mutate({ id: s.id, status: 'ARCHIVED' })}
-                            className="rounded-lg border border-brand-error/40 px-2.5 py-1 text-xs font-semibold text-brand-error"
-                          >
-                            Archive
-                          </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setDeleteTarget({
-                              id: s.id,
-                              loginId: s.loginId,
-                              name: s.name,
-                              role: 'STUDENT',
-                              endpoint: `/admin/students/${s.id}`,
-                            })
-                          }
-                          className="rounded-lg border border-brand-error bg-brand-error/10 px-2.5 py-1 text-xs font-bold text-brand-error hover:bg-brand-error/20"
-                        >
-                          Delete permanently
-                        </button>
+                        <ActionMenu
+                          personName={s.name}
+                          items={buildAccountActionMenuItems({
+                            status: s.status,
+                            onEdit: () => {
+                              setEditingStudent(s);
+                              editForm.reset({
+                                loginId: s.loginId,
+                                name: s.name,
+                                guardianName: s.guardianName ?? '',
+                                guardianPhone: s.guardianPhone ?? '',
+                                dateOfJoining: s.dateOfJoining ?? '',
+                                email: s.email ?? '',
+                                phone: s.phone ?? '',
+                                notes: s.notes ?? '',
+                              });
+                            },
+                            onResetPassword: () => {
+                              setResetTarget(s);
+                              setResetPasswordValue('');
+                            },
+                            onActivate: () => statusMutation.mutate({ id: s.id, status: 'ACTIVE' }),
+                            onDeactivate: () =>
+                              statusMutation.mutate({ id: s.id, status: 'INACTIVE' }),
+                            onArchive: () => statusMutation.mutate({ id: s.id, status: 'ARCHIVED' }),
+                            onDeletePermanently: () =>
+                              setDeleteTarget({
+                                id: s.id,
+                                loginId: s.loginId,
+                                name: s.name,
+                                role: 'STUDENT',
+                                endpoint: `/admin/students/${s.id}`,
+                              }),
+                          })}
+                        />
                       </div>
                     </td>
                   </tr>

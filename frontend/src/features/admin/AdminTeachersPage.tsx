@@ -11,6 +11,11 @@ import {
   type TeacherDto,
   type UserStatus,
 } from '../../lib/api/types';
+import {
+  ActionMenu,
+  CompactBatchChips,
+  buildAccountActionMenuItems,
+} from '../../components/ui/ActionMenu';
 import { PermanentDeleteModal, type PermanentDeleteTarget } from './PermanentDeleteModal';
 
 const LOGIN_ID_REGEX = /^[A-Za-z0-9._-]{3,32}$/;
@@ -579,12 +584,19 @@ export function AdminTeachersPage() {
                         '—'
                       )}
                     </td>
-                    <td className="py-3 pr-4 text-xs text-brand-muted">
-                      {t.assignedBatches.length > 0
-                        ? t.assignedBatches.map((b) => `${b.name} (${b.code})`).join(', ')
-                        : 'No batches assigned'}
+                    <td className="py-2.5 pr-4 text-xs">
+                      <CompactBatchChips
+                        personName={t.name}
+                        batches={t.assignedBatches.map((b) => ({
+                          id: b.id,
+                          name: b.name,
+                          code: b.code,
+                          type: b.type,
+                        }))}
+                        emptyLabel="No batches assigned"
+                      />
                     </td>
-                    <td className="py-3 pr-4">
+                    <td className="py-2.5 pr-4">
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                           t.status === 'ACTIVE'
@@ -597,87 +609,51 @@ export function AdminTeachersPage() {
                         {t.status}
                       </span>
                     </td>
-                    <td className="py-3 text-right">
-                      <div className="inline-flex flex-wrap justify-end gap-1.5">
+                    <td className="py-2 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1.5">
                         <button
                           type="button"
                           onClick={() => {
                             setAssigningTeacher(t);
                             setAssignBatchIds(t.assignedBatches.map((b) => b.id));
                           }}
-                          className="rounded-lg bg-brand-blue-pale px-2.5 py-1 text-xs font-bold text-brand-text hover:bg-brand-blue"
+                          className="inline-flex min-h-[44px] items-center rounded-xl bg-brand-blue-pale px-3 py-1.5 text-xs font-bold text-brand-text transition hover:bg-brand-blue"
                         >
                           Assign batches
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingTeacher(t);
-                            editForm.reset({
-                              loginId: t.loginId,
-                              name: t.name,
-                              subjectId: t.subject?.id ?? '',
-                              qualification: t.qualification ?? '',
-                              email: t.email ?? '',
-                              phone: t.phone ?? '',
-                            });
-                          }}
-                          className="rounded-lg border border-brand-border bg-white px-2.5 py-1 text-xs font-semibold text-brand-text"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setResetTarget(t);
-                            setResetPasswordValue('');
-                          }}
-                          className="rounded-lg border border-brand-border bg-white px-2.5 py-1 text-xs font-semibold text-brand-text"
-                        >
-                          Reset password
-                        </button>
-                        {t.status !== 'ACTIVE' ? (
-                          <button
-                            type="button"
-                            onClick={() => statusMutation.mutate({ id: t.id, status: 'ACTIVE' })}
-                            className="rounded-lg border border-brand-success/40 px-2.5 py-1 text-xs font-semibold text-brand-success"
-                          >
-                            Activate
-                          </button>
-                        ) : null}
-                        {t.status === 'ACTIVE' ? (
-                          <button
-                            type="button"
-                            onClick={() => statusMutation.mutate({ id: t.id, status: 'INACTIVE' })}
-                            className="rounded-lg border border-brand-warning/40 px-2.5 py-1 text-xs font-semibold text-brand-warning"
-                          >
-                            Deactivate
-                          </button>
-                        ) : null}
-                        {t.status !== 'ARCHIVED' ? (
-                          <button
-                            type="button"
-                            onClick={() => statusMutation.mutate({ id: t.id, status: 'ARCHIVED' })}
-                            className="rounded-lg border border-brand-error/40 px-2.5 py-1 text-xs font-semibold text-brand-error"
-                          >
-                            Archive
-                          </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setDeleteTarget({
-                              id: t.id,
-                              loginId: t.loginId,
-                              name: t.name,
-                              role: 'TEACHER',
-                              endpoint: `/admin/teachers/${t.id}`,
-                            })
-                          }
-                          className="rounded-lg border border-brand-error bg-brand-error/10 px-2.5 py-1 text-xs font-bold text-brand-error hover:bg-brand-error/20"
-                        >
-                          Delete permanently
-                        </button>
+                        <ActionMenu
+                          personName={t.name}
+                          items={buildAccountActionMenuItems({
+                            status: t.status,
+                            onEdit: () => {
+                              setEditingTeacher(t);
+                              editForm.reset({
+                                loginId: t.loginId,
+                                name: t.name,
+                                subjectId: t.subject?.id ?? '',
+                                qualification: t.qualification ?? '',
+                                email: t.email ?? '',
+                                phone: t.phone ?? '',
+                              });
+                            },
+                            onResetPassword: () => {
+                              setResetTarget(t);
+                              setResetPasswordValue('');
+                            },
+                            onActivate: () => statusMutation.mutate({ id: t.id, status: 'ACTIVE' }),
+                            onDeactivate: () =>
+                              statusMutation.mutate({ id: t.id, status: 'INACTIVE' }),
+                            onArchive: () => statusMutation.mutate({ id: t.id, status: 'ARCHIVED' }),
+                            onDeletePermanently: () =>
+                              setDeleteTarget({
+                                id: t.id,
+                                loginId: t.loginId,
+                                name: t.name,
+                                role: 'TEACHER',
+                                endpoint: `/admin/teachers/${t.id}`,
+                              }),
+                          })}
+                        />
                       </div>
                     </td>
                   </tr>

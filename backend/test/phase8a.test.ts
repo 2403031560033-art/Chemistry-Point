@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveIstReportRange } from '../src/modules/reports/reports.routes.js';
 import { createTestHarness, seedUser, type TestHarness } from './helpers.js';
 
@@ -11,7 +11,13 @@ describe('Phase 8A — Reports (Fees, Attendance, Tests, People), Navigation & S
   });
 
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-24T06:30:00.000Z')); // 2026-11-24 12:00 IST
     await h.resetState();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   afterAll(async () => {

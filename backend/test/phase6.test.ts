@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startBackgroundJobs } from '../src/jobs.js';
 import { createLogger } from '../src/lib/logger.js';
 import type { StorageProvider } from '../src/lib/supabase-storage.js';
@@ -15,7 +15,13 @@ describe('Phase 6 — Fees, Manual Payments, Receipts, In-App Reminders & Manage
   });
 
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-24T06:30:00.000Z')); // 2026-11-24 12:00 IST (FY 2026-27)
     await h.resetState();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   afterAll(async () => {

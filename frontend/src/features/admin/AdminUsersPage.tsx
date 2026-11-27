@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { apiRequest } from '../../lib/api/client';
 import { ApiClientError, type Role, type UserDto, type UserStatus } from '../../lib/api/types';
+import { ActionMenu, buildAccountActionMenuItems } from '../../components/ui/ActionMenu';
 import { useAuth } from '../../lib/auth/AuthContext';
 import { PermanentDeleteModal, type PermanentDeleteTarget } from './PermanentDeleteModal';
 
@@ -512,73 +513,33 @@ export function AdminUsersPage({ defaultRole }: { defaultRole?: Role }) {
                           <span>Password set</span>
                         )}
                       </td>
-                      <td className="py-3 text-right">
-                        <div className="inline-flex flex-wrap justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => openEditModal(u)}
-                            className="rounded-lg border border-brand-border bg-white px-2.5 py-1 text-xs font-semibold text-brand-text hover:bg-brand-beige"
-                          >
-                            Edit
-                          </button>
-                          {!isSelf ? (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setResetTarget(u);
-                                  setResetPasswordValue('');
-                                }}
-                                className="rounded-lg border border-brand-border bg-white px-2.5 py-1 text-xs font-semibold text-brand-text hover:bg-brand-beige"
-                              >
-                                Reset password
-                              </button>
-                              {u.status !== 'ACTIVE' ? (
-                                <button
-                                  type="button"
-                                  onClick={() => setStatusTarget({ user: u, nextStatus: 'ACTIVE' })}
-                                  className="rounded-lg border border-brand-success/40 px-2.5 py-1 text-xs font-semibold text-brand-success hover:bg-brand-success/10"
-                                >
-                                  Activate
-                                </button>
-                              ) : null}
-                              {u.status === 'ACTIVE' ? (
-                                <button
-                                  type="button"
-                                  onClick={() => setStatusTarget({ user: u, nextStatus: 'INACTIVE' })}
-                                  className="rounded-lg border border-brand-warning/40 px-2.5 py-1 text-xs font-semibold text-brand-warning hover:bg-brand-warning/10"
-                                >
-                                  Deactivate
-                                </button>
-                              ) : null}
-                              {u.status !== 'ARCHIVED' ? (
-                                <button
-                                  type="button"
-                                  onClick={() => setStatusTarget({ user: u, nextStatus: 'ARCHIVED' })}
-                                  className="rounded-lg border border-brand-error/40 px-2.5 py-1 text-xs font-semibold text-brand-error hover:bg-brand-error/10"
-                                >
-                                  Archive
-                                </button>
-                              ) : null}
-                              {u.role !== 'ADMIN' ? (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setDeleteTarget({
-                                      id: u.id,
-                                      loginId: u.loginId,
-                                      name: u.name,
-                                      role: u.role,
-                                      endpoint: `/admin/users/${u.id}`,
-                                    })
-                                  }
-                                  className="rounded-lg border border-brand-error bg-brand-error/10 px-2.5 py-1 text-xs font-bold text-brand-error hover:bg-brand-error/20"
-                                >
-                                  Delete permanently
-                                </button>
-                              ) : null}
-                            </>
-                          ) : null}
+                      <td className="py-2 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <ActionMenu
+                            personName={u.name}
+                            items={buildAccountActionMenuItems({
+                              status: u.status,
+                              canManageLifecycle: !isSelf,
+                              canDeletePermanently: !isSelf && u.role !== 'ADMIN',
+                              onEdit: () => openEditModal(u),
+                              onResetPassword: () => {
+                                setResetTarget(u);
+                                setResetPasswordValue('');
+                              },
+                              onActivate: () => setStatusTarget({ user: u, nextStatus: 'ACTIVE' }),
+                              onDeactivate: () =>
+                                setStatusTarget({ user: u, nextStatus: 'INACTIVE' }),
+                              onArchive: () => setStatusTarget({ user: u, nextStatus: 'ARCHIVED' }),
+                              onDeletePermanently: () =>
+                                setDeleteTarget({
+                                  id: u.id,
+                                  loginId: u.loginId,
+                                  name: u.name,
+                                  role: u.role,
+                                  endpoint: `/admin/users/${u.id}`,
+                                }),
+                            })}
+                          />
                         </div>
                       </td>
                     </tr>

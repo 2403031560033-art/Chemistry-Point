@@ -465,11 +465,15 @@ describe('Phase 8A Frontend Unit Tests', () => {
       expect(screen.getByText('STU-CLEAN-1')).toBeInTheDocument();
     });
 
-    const deleteButtons = screen.getAllByRole('button', { name: 'Delete permanently' });
-    expect(deleteButtons).toHaveLength(2);
+    // Each row now has a "More actions for <student name>" trigger button instead of inline delete buttons
+    const cleanMoreBtn = screen.getByRole('button', { name: 'More actions for Mistaken Entry' });
+    const feeMoreBtn = screen.getByRole('button', { name: 'More actions for Ananya Singh' });
+    expect(cleanMoreBtn).toHaveAttribute('aria-haspopup', 'menu');
+    expect(feeMoreBtn).toHaveAttribute('aria-haspopup', 'menu');
 
-    // 1. Delete the clean mistaken student
-    await user.click(deleteButtons[0]!);
+    // 1. Open menu for the clean mistaken student -> click "Delete permanently"
+    await user.click(cleanMoreBtn);
+    await user.click(screen.getByRole('menuitem', { name: 'Delete permanently' }));
     expect(
       screen.getByRole('dialog', { name: /permanently delete mistaken entry \(stu-clean-1\)/i }),
     ).toBeInTheDocument();
@@ -491,8 +495,9 @@ describe('Phase 8A Frontend Unit Tests', () => {
       reason: 'Created by mistake',
     });
 
-    // 2. Try to delete the student who has a fee account -> refused with 409 and offers Archive instead
-    await user.click(screen.getAllByRole('button', { name: 'Delete permanently' })[1]!);
+    // 2. Open menu for the student who has a fee account -> click "Delete permanently" -> refused with 409 and offers Archive instead
+    await user.click(screen.getByRole('button', { name: 'More actions for Ananya Singh' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Delete permanently' }));
     await user.type(screen.getByLabelText(/type stu-fee-1 to confirm/i), 'STU-FEE-1');
     await user.type(screen.getByLabelText(/reason for permanent deletion/i), 'Try delete');
     await user.click(screen.getByRole('button', { name: /confirm permanent delete/i }));
@@ -505,5 +510,289 @@ describe('Phase 8A Frontend Unit Tests', () => {
     expect(
       screen.getByRole('button', { name: /archive this account instead/i }),
     ).toBeInTheDocument();
+  });
+
+  function mockAdminStudentsFixture(statusPatchCalls: Array<{ url: string; body: unknown }> = []) {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      const method = init?.method ?? 'GET';
+
+      if (url.endsWith('/api/v1/auth/refresh')) {
+        return jsonResponse({
+          data: {
+            accessToken: 'admin-token',
+            user: {
+              id: 'a-1',
+              loginId: 'MAIN-ADMIN',
+              name: 'Main Admin',
+              role: 'ADMIN',
+              status: 'ACTIVE',
+              mustChangePassword: false,
+            },
+          },
+          meta: { requestId: 'req-1' },
+        });
+      }
+
+      if (url.includes('/api/v1/admin/students') && method === 'GET') {
+        return jsonResponse({
+          data: [
+            {
+              id: 's-active',
+              role: 'STUDENT',
+              loginId: 'STU-ACT-1',
+              name: 'Active Student',
+              status: 'ACTIVE',
+              email: null,
+              phone: null,
+              mustChangePassword: false,
+              guardianName: null,
+              guardianPhone: null,
+              dateOfJoining: null,
+              notes: null,
+              activeBatches: [
+                {
+                  enrolmentId: 'e-1',
+                  batchId: 'b-1',
+                  name: 'Class 12 JEE Target Morning Batch',
+                  code: 'JEE-12A',
+                  type: 'NORMAL',
+                  status: 'ACTIVE',
+                  startDate: '2026-11-01',
+                },
+                {
+                  enrolmentId: 'e-2',
+                  batchId: 'b-2',
+                  name: 'Ranker JEE Elite Batch',
+                  code: 'RNK-01',
+                  type: 'RANKER',
+                  status: 'ACTIVE',
+                  startDate: '2026-11-01',
+                },
+                {
+                  enrolmentId: 'e-3',
+                  batchId: 'b-3',
+                  name: 'Organic Crash Batch',
+                  code: 'ORG-03',
+                  type: 'NORMAL',
+                  status: 'ACTIVE',
+                  startDate: '2026-11-01',
+                },
+              ],
+              enrolmentHistory: [],
+              derivedCourses: [],
+              lastLoginAt: null,
+              archivedAt: null,
+              createdAt: '2026-11-24T00:00:00.000Z',
+              updatedAt: '2026-11-24T00:00:00.000Z',
+            },
+            {
+              id: 's-inactive',
+              role: 'STUDENT',
+              loginId: 'STU-INACT-1',
+              name: 'Inactive Student',
+              status: 'INACTIVE',
+              email: null,
+              phone: null,
+              mustChangePassword: false,
+              guardianName: null,
+              guardianPhone: null,
+              dateOfJoining: null,
+              notes: null,
+              activeBatches: [],
+              enrolmentHistory: [],
+              derivedCourses: [],
+              lastLoginAt: null,
+              archivedAt: null,
+              createdAt: '2026-11-24T00:00:00.000Z',
+              updatedAt: '2026-11-24T00:00:00.000Z',
+            },
+            {
+              id: 's-archived',
+              role: 'STUDENT',
+              loginId: 'STU-ARCH-1',
+              name: 'Archived Student',
+              status: 'ARCHIVED',
+              email: null,
+              phone: null,
+              mustChangePassword: false,
+              guardianName: null,
+              guardianPhone: null,
+              dateOfJoining: null,
+              notes: null,
+              activeBatches: [],
+              enrolmentHistory: [],
+              derivedCourses: [],
+              lastLoginAt: null,
+              archivedAt: '2026-11-24T00:00:00.000Z',
+              createdAt: '2026-11-24T00:00:00.000Z',
+              updatedAt: '2026-11-24T00:00:00.000Z',
+            },
+          ],
+          meta: { requestId: 'req-students', total: 3, page: 1, pageSize: 20 },
+        });
+      }
+
+      if (url.includes('/api/v1/admin/students/') && url.endsWith('/status') && method === 'PATCH') {
+        const parsed = JSON.parse(String(init?.body ?? '{}'));
+        statusPatchCalls.push({ url, body: parsed });
+        return jsonResponse({
+          data: {
+            id: 's-active',
+            loginId: 'STU-ACT-1',
+            name: 'Active Student',
+            status: parsed.status,
+          },
+          meta: { requestId: 'req-status' },
+        });
+      }
+
+      return jsonResponse({ data: [], meta: { requestId: 'req-default' } });
+    });
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/admin/students']}>
+          <AuthProvider>
+            <AppRoutes />
+          </AuthProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+  }
+
+  it('4. ActionMenu closes on outside click', async () => {
+    const user = userEvent.setup();
+    mockAdminStudentsFixture();
+
+    await waitFor(() => {
+      expect(screen.getByText('STU-ACT-1')).toBeInTheDocument();
+    });
+
+    const activeTrigger = screen.getByRole('button', { name: 'More actions for Active Student' });
+    await user.click(activeTrigger);
+    expect(activeTrigger).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('menu', { name: 'More actions for Active Student' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('heading', { name: 'Students' }));
+    expect(screen.queryByRole('menu', { name: 'More actions for Active Student' })).toBeNull();
+    expect(activeTrigger).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('5. ActionMenu closes on Escape and returns focus to trigger', async () => {
+    const user = userEvent.setup();
+    mockAdminStudentsFixture();
+
+    await waitFor(() => {
+      expect(screen.getByText('STU-ACT-1')).toBeInTheDocument();
+    });
+
+    const activeTrigger = screen.getByRole('button', { name: 'More actions for Active Student' });
+    await user.click(activeTrigger);
+    expect(screen.getByRole('menu', { name: 'More actions for Active Student' })).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu', { name: 'More actions for Active Student' })).toBeNull();
+    expect(activeTrigger).toHaveFocus();
+  });
+
+  it('6. ActionMenu supports ArrowDown, ArrowUp, Enter and Space keyboard navigation', async () => {
+    const user = userEvent.setup();
+    const statusPatchCalls: Array<{ url: string; body: unknown }> = [];
+    mockAdminStudentsFixture(statusPatchCalls);
+
+    await waitFor(() => {
+      expect(screen.getByText('STU-ACT-1')).toBeInTheDocument();
+    });
+
+    const activeTrigger = screen.getByRole('button', { name: 'More actions for Active Student' });
+    await user.click(activeTrigger);
+    const menuButtons = screen.getAllByRole('menuitem');
+    expect(menuButtons[0]).toHaveFocus(); // Edit
+    await user.keyboard('{ArrowDown}');
+    expect(menuButtons[1]).toHaveFocus(); // Reset password
+    await user.keyboard('{ArrowDown}');
+    expect(menuButtons[2]).toHaveFocus(); // Deactivate
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => {
+      expect(statusPatchCalls).toHaveLength(1);
+    });
+    expect(statusPatchCalls[0]?.body).toEqual({ status: 'INACTIVE' });
+  });
+
+  it('7. ActionMenu shows only valid actions per status (ACTIVE vs INACTIVE vs ARCHIVED)', async () => {
+    const user = userEvent.setup();
+    mockAdminStudentsFixture();
+
+    await waitFor(() => {
+      expect(screen.getByText('STU-ACT-1')).toBeInTheDocument();
+    });
+
+    // ACTIVE: Edit, Reset password, Deactivate, Archive, Delete permanently
+    await user.click(screen.getByRole('button', { name: 'More actions for Active Student' }));
+    expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual([
+      'Edit',
+      'Reset password',
+      'Deactivate',
+      'Archive',
+      'Delete permanently',
+    ]);
+    await user.keyboard('{Escape}');
+
+    // INACTIVE: Edit, Reset password, Activate, Archive, Delete permanently
+    await user.click(screen.getByRole('button', { name: 'More actions for Inactive Student' }));
+    expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual([
+      'Edit',
+      'Reset password',
+      'Activate',
+      'Archive',
+      'Delete permanently',
+    ]);
+    await user.keyboard('{Escape}');
+
+    // ARCHIVED: Edit, Reset password, Activate, Delete permanently (no Deactivate, no Archive)
+    await user.click(screen.getByRole('button', { name: 'More actions for Archived Student' }));
+    expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual([
+      'Edit',
+      'Reset password',
+      'Activate',
+      'Delete permanently',
+    ]);
+    await user.keyboard('{Escape}');
+  });
+
+  it('8. CompactBatchChips "+N" popover lists all active batches including Ranker badge and closes on Escape returning focus', async () => {
+    const user = userEvent.setup();
+    mockAdminStudentsFixture();
+
+    await waitFor(() => {
+      expect(screen.getByText('STU-ACT-1')).toBeInTheDocument();
+    });
+
+    expect(
+      screen.getByLabelText('Class 12 JEE Target Morning Batch (JEE-12A)'),
+    ).toHaveAttribute('title', 'Class 12 JEE Target Morning Batch (JEE-12A)');
+    const plusBtn = screen.getByRole('button', { name: '+2 more batches for Active Student' });
+    expect(plusBtn).toHaveTextContent('+2');
+    expect(plusBtn).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(plusBtn);
+    expect(plusBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('menu', { name: 'All batches for Active Student' })).toBeInTheDocument();
+    const batchItems = screen.getAllByRole('menuitem');
+    expect(batchItems).toHaveLength(3);
+    expect(batchItems[0]).toHaveTextContent('Class 12 JEE Target Morning Batch (JEE-12A)');
+    expect(batchItems[1]).toHaveTextContent('Ranker JEE Elite Batch (RNK-01)');
+    expect(batchItems[1]).toHaveTextContent(/Ranker/i);
+    expect(batchItems[2]).toHaveTextContent('Organic Crash Batch (ORG-03)');
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu', { name: 'All batches for Active Student' })).toBeNull();
+    expect(plusBtn).toHaveFocus();
   });
 });

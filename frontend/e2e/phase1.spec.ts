@@ -604,7 +604,10 @@ test.describe('Phase 1 E2E Smoke (Test 30)', () => {
     await expect(adminPage.getByRole('status')).toContainText('STU-MISTAKE-99');
 
     const mistakeRow = adminPage.locator('tr', { hasText: 'STU-MISTAKE-99' });
-    await mistakeRow.getByRole('button', { name: 'Delete permanently' }).click();
+    await mistakeRow
+      .getByRole('button', { name: 'More actions for Mistaken Duplicate Entry' })
+      .click();
+    await adminPage.getByRole('menuitem', { name: 'Delete permanently' }).click();
     const deleteDialog = adminPage.getByRole('dialog', {
       name: /permanently delete/i,
     });
@@ -619,7 +622,8 @@ test.describe('Phase 1 E2E Smoke (Test 30)', () => {
 
     // Admin tries to permanently delete Ananya Singh (STU-1001, who has a fee account) and is refused with instruction to Archive instead
     const ananyaRow = adminPage.locator('tr', { hasText: 'STU-1001' });
-    await ananyaRow.getByRole('button', { name: 'Delete permanently' }).click();
+    await ananyaRow.getByRole('button', { name: 'More actions for Ananya Singh' }).click();
+    await adminPage.getByRole('menuitem', { name: 'Delete permanently' }).click();
     await expect(deleteDialog).toBeVisible();
     await deleteDialog.getByLabel(/type stu-1001 to confirm/i).fill('STU-1001');
     await deleteDialog
@@ -638,7 +642,8 @@ test.describe('Phase 1 E2E Smoke (Test 30)', () => {
     await expect(studentPage.getByRole('heading', { name: /welcome to your learning space/i })).toBeVisible();
 
     // 9. Admin resets the Student's password -> Student's open session is immediately logged out
-    await adminPage.getByRole('button', { name: /reset password/i }).first().click();
+    await ananyaRow.getByRole('button', { name: 'More actions for Ananya Singh' }).click();
+    await adminPage.getByRole('menuitem', { name: /reset password/i }).click();
     await adminPage.getByLabel(/new temporary password/i).fill('Reset#Student55');
     await adminPage.getByRole('button', { name: /confirm password reset/i }).click();
     await expect(adminPage.getByRole('status')).toContainText('Password reset');

@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   generateDeterministicWeeklyPlan,
   getMondayOfIstWeek,
@@ -14,7 +14,13 @@ describe('Phase 7A — Ranker Batch Weekly Planner, Progress Tracking, Weekly Re
   });
 
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-23T04:30:00.000Z')); // Monday 2026-11-23 10:00 IST
     await h.resetState();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   afterAll(async () => {
@@ -213,7 +219,7 @@ describe('Phase 7A — Ranker Batch Weekly Planner, Progress Tracking, Weekly Re
 
     // Ranker student submits a check-in successfully
     const checkInRes = await request(h.app)
-      .post('/api/v1/student/planner/check-ins')
+      .post('/api/v1/student/planner/check-ins?todayIst=2026-11-23')
       .set('Authorization', `Bearer ${f.rankerStuToken}`)
       .send({
         weekStartDate: '2026-11-23',
@@ -451,7 +457,7 @@ describe('Phase 7A — Ranker Batch Weekly Planner, Progress Tracking, Weekly Re
     const htmlTopic = '<script>alert("xss")</script>Aldehydes';
     const htmlGoal = '<img src=x onerror=alert(1)>Finish NCERT';
     const validRes = await request(h.app)
-      .post('/api/v1/student/planner/check-ins')
+      .post('/api/v1/student/planner/check-ins?todayIst=2026-11-23')
       .set('Authorization', `Bearer ${f.rankerStuToken}`)
       .send({
         weekStartDate: '2026-11-23',
@@ -621,7 +627,7 @@ describe('Phase 7A — Ranker Batch Weekly Planner, Progress Tracking, Weekly Re
     const f = await setupPhase7AFixture();
 
     await request(h.app)
-      .post('/api/v1/student/planner/check-ins')
+      .post('/api/v1/student/planner/check-ins?todayIst=2026-11-23')
       .set('Authorization', `Bearer ${f.rankerStuToken}`)
       .send({
         weekStartDate: '2026-11-23',

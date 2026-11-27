@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestHarness, seedUser, type TestHarness } from './helpers.js';
 
 describe('Phase 5A — Attendance & Batch Exam Track (D-16b to D-16f)', () => {
@@ -10,7 +10,13 @@ describe('Phase 5A — Attendance & Batch Exam Track (D-16b to D-16f)', () => {
   });
 
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-24T06:30:00.000Z')); // 2026-11-24 12:00 IST
     await h.resetState();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   afterAll(async () => {
@@ -386,31 +392,40 @@ describe('Phase 5A — Attendance & Batch Exam Track (D-16b to D-16f)', () => {
     });
     expect(audit).not.toBeNull();
 
-    // Move class scheduledStart 10 days into the past (> TEACHER_ATTENDANCE_CORRECTION_WINDOW_DAYS = 7):
-    // Teacher is refused (403), while Admin has NO time limit and succeeds (200).
-    await h.prisma.classSession.update({
-      where: { id: classId },
-      data: {
-        scheduledStart: new Date(Date.now() - 10 * 24 * 60 * 60_000),
-        scheduledEnd: new Date(Date.now() - 10 * 24 * 60 * 60_000 + 60 * 60_000),
-      },
-    });
-
-    const teacherLateCorrection = await request(h.app)
+    // Fixed-clock check for TEACHER_ATTENDANCE_CORRECTION_WINDOW_DAYS = 7 (from class scheduledStart 2026-11-20T14:00 IST = 2026-11-20T08:30:00.000Z):
+    // 1) Exactly Day 7 (2026-11-27T14:00 IST = 2026-11-27T08:30:00.000Z) -> Teacher correction is ALLOWED (200)
+    vi.setSystemTime(new Date('2026-11-27T08:30:00.000Z'));
+    const tchTokenDay7 = await loginAs('TCH-5AA');
+    const teacherDay7Correction = await request(h.app)
       .patch(`/api/v1/teacher/attendance/${recA1Id}`)
-      .set('Authorization', `Bearer ${fx.tchAToken}`)
+      .set('Authorization', `Bearer ${tchTokenDay7}`)
+      .send({
+        status: 'LATE',
+        reason: 'Teacher correction on Day 7 within window',
+      });
+    expect(teacherDay7Correction.status).toBe(200);
+    expect(teacherDay7Correction.body.data.status).toBe('LATE');
+
+    // 2) Day 8 (2026-11-28T14:00 IST = 2026-11-28T08:30:00.000Z) -> Teacher correction is REFUSED (403)
+    vi.setSystemTime(new Date('2026-11-28T08:30:00.000Z'));
+    const tchTokenDay8 = await loginAs('TCH-5AA');
+    const admTokenDay8 = await loginAs('ADM-5A');
+    const teacherDay8Correction = await request(h.app)
+      .patch(`/api/v1/teacher/attendance/${recA1Id}`)
+      .set('Authorization', `Bearer ${tchTokenDay8}`)
       .send({
         status: 'PRESENT',
-        reason: 'Teacher trying to edit after 7-day window',
+        reason: 'Teacher trying to edit on Day 8 after 7-day window',
       });
-    expect(teacherLateCorrection.status).toBe(403);
+    expect(teacherDay8Correction.status).toBe(403);
 
+    // 3) Day 8 (and beyond) -> Admin has NO time limit and is ALWAYS ALLOWED (200)
     const adminUnlimitedCorrection = await request(h.app)
       .patch(`/api/v1/admin/attendance/${recA1Id}`)
-      .set('Authorization', `Bearer ${fx.admToken}`)
+      .set('Authorization', `Bearer ${admTokenDay8}`)
       .send({
         status: 'PRESENT',
-        reason: 'Admin override after 7-day teacher window (no time limit for Admin)',
+        reason: 'Admin override on Day 8 after 7-day teacher window (no time limit for Admin)',
       });
     expect(adminUnlimitedCorrection.status).toBe(200);
     expect(adminUnlimitedCorrection.body.data.status).toBe('PRESENT');
