@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '../../lib/api/client';
 import { ApiClientError, type InstituteSettingsDto, type UserDto } from '../../lib/api/types';
+import { cacheInstituteName } from '../../lib/brand/useInstituteBrand';
 import { ProfileSettingsPage } from '../auth/ProfileSettingsPage';
 import { AdminUsersPage } from './AdminUsersPage';
 
@@ -55,7 +56,8 @@ export function AdminSettingsPage() {
         },
       });
     },
-    onSuccess: () => {
+    onSuccess: ({ data }) => {
+      cacheInstituteName(data.instituteName);
       setBanner({ kind: 'success', text: 'Institute receipt settings updated.' });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'settings'] });
     },

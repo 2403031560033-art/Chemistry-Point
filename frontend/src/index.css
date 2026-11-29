@@ -13,3 +13,40 @@
     outline-offset: 2px;
   }
 }
+
+@media print {
+  @page {
+    margin: 10mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .printable-receipt-backdrop {
+    position: static !important;
+    background: transparent !important;
+    padding: 0 !important;
+    display: block !important;
+  }
+
+  .printable-receipt-sheet {
+    max-height: none !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    border: 1px solid #000000 !important;
+    border-radius: 8px !important;
+    padding: 12px 16px !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+}

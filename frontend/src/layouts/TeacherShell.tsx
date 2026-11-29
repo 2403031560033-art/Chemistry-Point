@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../lib/auth/AuthContext';
+import { useInstituteBrand } from '../lib/brand/useInstituteBrand';
 
 /**
  * Teacher desktop-first shell (`coachingos_teacher_mockup.png`).
@@ -19,6 +20,7 @@ const TEACHER_NAV = [
 
 export function TeacherShell() {
   const { user, logout } = useAuth();
+  const { instituteName } = useInstituteBrand();
 
   return (
     <div className="flex min-h-screen bg-brand-beige text-brand-text">
@@ -26,11 +28,17 @@ export function TeacherShell() {
         aria-label="Teacher navigation"
         className="flex w-64 shrink-0 flex-col bg-brand-brown px-5 py-6 text-brand-surface"
       >
-        <div className="flex items-center gap-2.5">
-          <span aria-hidden="true" className="inline-block h-3.5 w-3.5 rotate-45 bg-brand-surface" />
-          <span className="text-xl font-bold tracking-tight">CoachingOS</span>
+        <div className="flex items-center gap-3 p-2">
+          <img
+            src="/brand/logo-white.png"
+            alt={`${instituteName} logo`}
+            width={39}
+            height={40}
+            className="h-10 w-auto shrink-0 object-contain"
+          />
+          <span className="text-lg font-bold leading-tight tracking-tight">{instituteName}</span>
         </div>
-        <p className="mt-2 text-xs font-bold uppercase tracking-wider text-brand-surface/80">
+        <p className="mt-1 px-2 text-xs font-bold uppercase tracking-wider text-brand-surface/80">
           TEACHER PORTAL
         </p>
 

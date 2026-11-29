@@ -255,7 +255,9 @@ describe('Phase 6 Frontend — Manager Fees-Only Portal, Non-Fee Denial & Studen
 
     fireEvent.click(screen.getByRole('button', { name: /View \/ Print Receipt/i }));
 
-    expect(await screen.findByText('Chemistry Point')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Chemistry Point' }),
+    ).toBeInTheDocument();
     expect(
       screen.getByText(/Ground floor, multilevel parking opposite Zudio, Elite Chauraha, Jhansi/i),
     ).toBeInTheDocument();

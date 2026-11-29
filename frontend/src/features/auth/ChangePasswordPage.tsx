@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { apiRequest } from '../../lib/api/client';
 import { ApiClientError, type UserDto } from '../../lib/api/types';
 import { homePathForRole, useAuth } from '../../lib/auth/AuthContext';
+import { useInstituteBrand } from '../../lib/brand/useInstituteBrand';
 
 const changePasswordSchema = z
   .object({
@@ -29,6 +30,7 @@ type ChangePasswordValues = z.infer<typeof changePasswordSchema>;
 
 export function ChangePasswordPage() {
   const { user, setUser, logout } = useAuth();
+  const { instituteName } = useInstituteBrand();
   const navigate = useNavigate();
   const [serverError, setServerError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -76,9 +78,15 @@ export function ChangePasswordPage() {
     <main className="flex min-h-screen items-center justify-center bg-brand-beige px-4 py-10">
       <div className="w-full max-w-md rounded-2xl border border-brand-border bg-brand-surface p-8 shadow-sm">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span aria-hidden="true" className="inline-block h-3 w-3 rotate-45 bg-brand-brown" />
-            <span className="text-sm font-bold text-brand-brown">CoachingOS</span>
+          <div className="flex items-center gap-2.5 p-2">
+            <img
+              src="/brand/logo-brown.png"
+              alt={`${instituteName} logo`}
+              width={31}
+              height={32}
+              className="h-8 w-auto shrink-0 object-contain"
+            />
+            <span className="text-sm font-bold text-brand-brown">{instituteName}</span>
           </div>
           <span className="rounded-full bg-brand-blue-pale px-2.5 py-0.5 text-xs font-semibold text-brand-text">
             {user?.loginId}

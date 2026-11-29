@@ -1,6 +1,8 @@
+import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiRequest } from '../../lib/api/client';
 import type { FeeReceiptDto } from '../../lib/api/types';
+import { cacheInstituteName, DEFAULT_INSTITUTE_NAME } from '../../lib/brand/useInstituteBrand';
 
 export function formatPaiseAsRupees(paise: number): string {
   const rupees = (paise / 100).toFixed(2);
@@ -22,35 +24,53 @@ export function PrintableReceiptModal({ receiptId, onClose }: Props) {
   });
 
   const r = receiptQuery.data;
+  const instituteName = r?.institute?.instituteName ?? DEFAULT_INSTITUTE_NAME;
+
+  useEffect(() => {
+    if (r?.institute?.instituteName) {
+      cacheInstituteName(r.institute.instituteName);
+    }
+  }, [r?.institute?.instituteName]);
 
   return (
     <div
       role="dialog"
       aria-label="Fee Receipt"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="printable-receipt-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
     >
-      <div className="max-h-[92vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-2xl bg-white p-6 text-brand-text shadow-xl">
+      <div className="printable-receipt-sheet max-h-[92vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-2xl bg-white p-6 text-brand-text shadow-xl">
         {receiptQuery.isLoading || !r ? (
           <p className="text-sm text-brand-muted">Loading receipt…</p>
         ) : (
           <>
-            <div className="border-b-2 border-brand-brown pb-4 text-center">
-              <h2 className="text-xl font-bold text-brand-brown">
-                {r.institute?.instituteName ?? 'Chemistry Point'}
-              </h2>
-              <p className="mt-1 text-xs text-brand-text">
-                {r.institute?.address ??
-                  'Ground floor, multilevel parking opposite Zudio, Elite Chauraha, Jhansi'}
-              </p>
-              <p className="mt-0.5 text-xs font-semibold text-brand-muted">
-                Phone: {r.institute?.phone1 ?? '9336366995'}
-                {r.institute?.phone2 ? `, ${r.institute.phone2}` : ''}
-              </p>
-              {r.institute?.gstNumber ? (
-                <p className="mt-0.5 text-xs font-bold text-brand-brown">
-                  GST Number: {r.institute.gstNumber}
+            <div className="flex items-start gap-4 border-b-2 border-brand-brown pb-4">
+              <div className="shrink-0 p-2">
+                <img
+                  src="/brand/logo-black.png"
+                  alt={`${instituteName} logo`}
+                  width={54}
+                  height={56}
+                  className="h-14 w-auto object-contain"
+                />
+              </div>
+              <div className="min-w-0 flex-1 text-left">
+                <h2 className="text-xl font-bold text-brand-brown">
+                  {instituteName}
+                </h2>
+                <p className="mt-1 text-xs text-brand-text">
+                  {r.institute?.address ??
+                    'Ground floor, multilevel parking opposite Zudio, Elite Chauraha, Jhansi'}
                 </p>
-              ) : null}
+                <p className="mt-0.5 text-xs font-semibold text-brand-muted">
+                  Phone: {r.institute?.phone1 ?? '9336366995'}
+                  {r.institute?.phone2 ? `, ${r.institute.phone2}` : ''}
+                </p>
+                {r.institute?.gstNumber ? (
+                  <p className="mt-0.5 text-xs font-bold text-brand-brown">
+                    GST Number: {r.institute.gstNumber}
+                  </p>
+                ) : null}
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -119,7 +139,7 @@ export function PrintableReceiptModal({ receiptId, onClose }: Props) {
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="no-print flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => window.print()}

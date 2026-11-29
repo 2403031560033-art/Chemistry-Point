@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { homePathForRole, useAuth } from '../../lib/auth/AuthContext';
+import { useInstituteBrand } from '../../lib/brand/useInstituteBrand';
 
 function StatusCard({
   title,
@@ -12,12 +13,22 @@ function StatusCard({
   actionLabel: string;
   actionTo: string;
 }) {
+  const { instituteName } = useInstituteBrand();
+
   return (
     <main className="flex min-h-screen items-center justify-center bg-brand-beige px-4 py-12">
       <section className="w-full max-w-md rounded-2xl border border-brand-border bg-brand-surface p-8 shadow-sm">
-        <div className="mb-4 flex items-center gap-2">
-          <span aria-hidden="true" className="inline-block h-3 w-3 rotate-45 bg-brand-brown" />
-          <span className="text-sm font-bold tracking-wide text-brand-brown">CoachingOS</span>
+        <div className="mb-4 flex items-center gap-2.5 p-2">
+          <img
+            src="/brand/logo-brown.png"
+            alt={`${instituteName} logo`}
+            width={31}
+            height={32}
+            className="h-8 w-auto shrink-0 object-contain"
+          />
+          <span className="text-sm font-bold tracking-wide text-brand-brown">
+            {instituteName}
+          </span>
         </div>
         <h1 className="text-2xl font-bold text-brand-brown">{title}</h1>
         <p className="mt-2 text-sm text-brand-muted">{subtitle}</p>

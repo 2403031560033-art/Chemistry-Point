@@ -5,6 +5,7 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
 import { ApiClientError } from '../../lib/api/types';
 import { homePathForRole, useAuth } from '../../lib/auth/AuthContext';
+import { useInstituteBrand } from '../../lib/brand/useInstituteBrand';
 
 const signInSchema = z.object({
   loginId: z.string().trim().min(1, 'Enter your Student ID, Teacher ID or Admin username.'),
@@ -15,6 +16,7 @@ type SignInFormValues = z.infer<typeof signInSchema>;
 
 export function SignInPage() {
   const { user, login } = useAuth();
+  const { instituteName } = useInstituteBrand();
   const navigate = useNavigate();
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -56,14 +58,24 @@ export function SignInPage() {
     <main className="flex min-h-screen items-center justify-center bg-brand-beige px-4 py-12">
       <div className="w-full max-w-md rounded-2xl border border-brand-border bg-brand-surface p-8 shadow-sm">
         <div className="mb-6">
-          <div className="flex items-center gap-2.5">
-            <span aria-hidden="true" className="inline-block h-3.5 w-3.5 rotate-45 bg-brand-brown" />
-            <span className="text-lg font-bold tracking-tight text-brand-brown">CoachingOS</span>
+          <div className="flex flex-col items-center text-center">
+            <div className="p-2">
+              <img
+                src="/brand/logo-brown.png"
+                alt={`${instituteName} logo`}
+                width={93}
+                height={96}
+                className="h-24 w-auto object-contain"
+              />
+            </div>
+            <span className="mt-1 text-lg font-bold tracking-tight text-brand-brown">
+              {instituteName}
+            </span>
+            <p className="mt-0.5 text-xs font-medium uppercase tracking-wider text-brand-muted">
+              Jhansi
+            </p>
           </div>
-          <p className="mt-1 text-xs font-medium uppercase tracking-wider text-brand-muted">
-            Chemistry Point, Jhansi
-          </p>
-          <h1 className="mt-4 text-2xl font-bold text-brand-brown">Sign in to your portal</h1>
+          <h1 className="mt-5 text-2xl font-bold text-brand-brown">Sign in to your portal</h1>
           <p className="mt-1 text-sm text-brand-muted">
             Use the ID and password given to you by the institute administrator.
           </p>
@@ -132,6 +144,10 @@ export function SignInPage() {
         <div className="mt-6 rounded-xl bg-brand-blue-pale px-4 py-3 text-xs text-brand-text">
           Forgot your password? Contact the institute office to have the administrator set a new temporary password.
         </div>
+
+        <p className="mt-4 text-center text-[11px] font-medium text-brand-muted">
+          Powered by CoachingOS
+        </p>
       </div>
     </main>
   );

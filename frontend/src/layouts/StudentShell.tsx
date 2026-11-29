@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet } from 'react-router-dom';
 import { apiRequest } from '../lib/api/client';
 import type { BatchDto, NotificationDto } from '../lib/api/types';
 import { useAuth } from '../lib/auth/AuthContext';
+import { useInstituteBrand } from '../lib/brand/useInstituteBrand';
 
 /**
  * Student mobile-first shell (`coachingos_student_mockup.png`) with bottom navigation.
@@ -17,6 +18,7 @@ const BASE_STUDENT_NAV = [
 
 export function StudentShell() {
   const { user, logout } = useAuth();
+  const { instituteName } = useInstituteBrand();
 
   const batchesQuery = useQuery({
     queryKey: ['student', 'batches', 'nav-check'],
@@ -51,13 +53,21 @@ export function StudentShell() {
 
   return (
     <div className="min-h-screen bg-brand-beige pb-20 text-brand-text">
-      <header className="border-b border-brand-border bg-brand-surface px-4 py-3.5">
-        <div className="mx-auto flex max-w-2xl items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span aria-hidden="true" className="inline-block h-3 w-3 rotate-45 bg-brand-brown" />
-            <span className="text-lg font-bold text-brand-brown">CoachingOS</span>
+      <header className="border-b border-brand-border bg-brand-surface px-4 py-3">
+        <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 p-2">
+            <img
+              src="/brand/logo-brown.png"
+              alt={`${instituteName} logo`}
+              width={31}
+              height={32}
+              className="h-8 w-auto shrink-0 object-contain"
+            />
+            <span className="text-base font-bold leading-tight text-brand-brown">
+              {instituteName}
+            </span>
           </div>
-          <div className="flex items-center gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
             {isRankerStudent ? (
               <span className="rounded-full bg-brand-brown px-2.5 py-1 font-bold text-brand-surface">
                 Ranker Batch

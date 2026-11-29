@@ -1334,4 +1334,142 @@ describe('Phase 8A Frontend Unit Tests', () => {
     expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(['Questions']);
     await user.keyboard('{Escape}');
   });
+
+  it('13. Sign-in page, staff sidebar, and student mobile header render the institute logo with the correct alt text and institute name', async () => {
+    window.localStorage.removeItem('coachingos.instituteName');
+
+    let currentRole: 'UNAUTH' | 'ADMIN' | 'STUDENT' = 'UNAUTH';
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+
+      if (url.endsWith('/api/v1/auth/refresh')) {
+        if (currentRole === 'UNAUTH') {
+          return jsonResponse(
+            {
+              success: false,
+              code: 'UNAUTHENTICATED',
+              message: 'Please sign in.',
+              details: [],
+            },
+            401,
+          );
+        }
+        return jsonResponse({
+          data: {
+            accessToken: 'brand-token',
+            user: {
+              id: currentRole === 'ADMIN' ? 'a-1' : 's-1',
+              loginId: currentRole === 'ADMIN' ? 'MAIN-ADMIN' : 'STU-0001',
+              name: currentRole === 'ADMIN' ? 'Main Admin' : 'Ananya Singh',
+              role: currentRole,
+              status: 'ACTIVE',
+              mustChangePassword: false,
+            },
+          },
+          meta: { requestId: 'req-brand' },
+        });
+      }
+
+      if (url.endsWith('/api/v1/admin/settings')) {
+        return jsonResponse({
+          data: {
+            id: 'default',
+            instituteName: 'Chemistry Point',
+            address: 'Ground floor, multilevel parking opposite Zudio, Elite Chauraha, Jhansi',
+            phone1: '9336366995',
+            phone2: '8924078524',
+            gstNumber: null,
+          },
+          meta: { requestId: 'req-settings' },
+        });
+      }
+
+      if (url.endsWith('/api/v1/student/notifications')) {
+        return jsonResponse({
+          data: { unreadCount: 0, notifications: [] },
+          meta: {},
+        });
+      }
+
+      if (url.endsWith('/api/v1/student/fees')) {
+        return jsonResponse({
+          data: {
+            todayIst: '2026-11-24',
+            summary: { totalFeePaise: 0, totalPaidPaise: 0, totalOutstandingPaise: 0 },
+            activeWarnings: [],
+            reminders: [],
+            accounts: [],
+          },
+          meta: {},
+        });
+      }
+
+      return jsonResponse({ data: [], meta: { total: 0 } });
+    });
+
+    // 1. Sign-in page renders logo-brown.png with alt="Chemistry Point logo" and "Powered by CoachingOS"
+    const qc1 = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { unmount: unmountSignIn } = render(
+      <QueryClientProvider client={qc1}>
+        <MemoryRouter initialEntries={['/sign-in']}>
+          <AuthProvider>
+            <AppRoutes />
+          </AuthProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    const signInLogo = await screen.findByRole('img', { name: 'Chemistry Point logo' });
+    expect(signInLogo).toHaveAttribute('src', '/brand/logo-brown.png');
+    expect(signInLogo).toHaveAttribute('width', '93');
+    expect(signInLogo).toHaveAttribute('height', '96');
+    expect(screen.getByText('Powered by CoachingOS')).toBeInTheDocument();
+    expect(document.title).toBe('Chemistry Point');
+    unmountSignIn();
+
+    // 2. Staff sidebar (AdminShell) renders logo-white.png with alt="Chemistry Point logo" next to institute name
+    currentRole = 'ADMIN';
+    const qc2 = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { unmount: unmountAdmin } = render(
+      <QueryClientProvider client={qc2}>
+        <MemoryRouter initialEntries={['/admin']}>
+          <AuthProvider>
+            <AppRoutes />
+          </AuthProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    const sidebarNav = await screen.findByRole('complementary', { name: /admin navigation/i });
+    const sidebarLogo = screen.getByRole('img', { name: 'Chemistry Point logo' });
+    expect(sidebarNav).toContainElement(sidebarLogo);
+    expect(sidebarLogo).toHaveAttribute('src', '/brand/logo-white.png');
+    expect(sidebarLogo).toHaveAttribute('width', '39');
+    expect(sidebarLogo).toHaveAttribute('height', '40');
+    expect(sidebarNav).toHaveTextContent('Chemistry Point');
+    expect(sidebarNav).toHaveTextContent('ADMIN PORTAL');
+    unmountAdmin();
+
+    // 3. Student mobile header renders logo-brown.png with alt="Chemistry Point logo" and institute name
+    currentRole = 'STUDENT';
+    const qc3 = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { unmount: unmountStudent } = render(
+      <QueryClientProvider client={qc3}>
+        <MemoryRouter initialEntries={['/student']}>
+          <AuthProvider>
+            <AppRoutes />
+          </AuthProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('STU-0001')).toBeInTheDocument();
+    const studentLogo = screen.getByRole('img', { name: 'Chemistry Point logo' });
+    expect(studentLogo).toHaveAttribute('src', '/brand/logo-brown.png');
+    expect(studentLogo).toHaveAttribute('width', '31');
+    expect(studentLogo).toHaveAttribute('height', '32');
+    expect(screen.getByText('Chemistry Point')).toBeInTheDocument();
+    unmountStudent();
+  });
 });

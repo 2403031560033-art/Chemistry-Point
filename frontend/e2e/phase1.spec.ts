@@ -57,8 +57,17 @@ test.describe('Phase 1 E2E Smoke (Test 30)', () => {
     const adminContext = await browser.newContext();
     const adminPage = await adminContext.newPage();
 
-    // 1. Admin logs in -> forced password change
+    // 1. Admin logs in -> forced password change (verify logo image HTTP 200 and page title is not "Vite")
+    const logoResponsePromise = adminPage.waitForResponse(
+      (res) => res.url().endsWith('/brand/logo-brown.png'),
+    );
     await adminPage.goto('/sign-in');
+    const logoResponse = await logoResponsePromise;
+    expect(logoResponse.status()).toBe(200);
+    await expect(adminPage.getByRole('img', { name: /chemistry point logo/i })).toBeVisible();
+    const pageTitle = await adminPage.title();
+    expect(pageTitle).not.toMatch(/vite/i);
+    expect(pageTitle).toContain('Chemistry Point');
     await adminPage.getByLabel(/id \(student id \/ teacher id \/ username\)/i).fill('MAIN-ADMIN');
     await adminPage.getByLabel(/^password$/i).fill('Init#Admin99');
     await adminPage.getByRole('button', { name: /sign in/i }).click();
@@ -224,6 +233,9 @@ test.describe('Phase 1 E2E Smoke (Test 30)', () => {
 <html>
   <head><meta charset="utf-8"><title>Production CSP Verification</title></head>
   <body>
+    <img id="brand-logo-brown" alt="Chemistry Point logo" src="/brand/logo-brown.png" width="93" height="96" />
+    <img id="brand-logo-white" alt="Chemistry Point white logo" src="/brand/logo-white.png" width="39" height="40" />
+    <img id="brand-logo-black" alt="Chemistry Point black logo" src="/brand/logo-black.png" width="54" height="56" />
     <iframe id="yt-embed" title="Live Class Player" src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=0&rel=0&modestbranding=1"></iframe>
     <script src="/csp-verify-harness.js"></script>
   </body>
@@ -284,6 +296,13 @@ test.describe('Phase 1 E2E Smoke (Test 30)', () => {
         document.body.appendChild(img);
       });
 
+      const brandLogosLoaded = ['brand-logo-brown', 'brand-logo-white', 'brand-logo-black'].every(
+        (id) => {
+          const el = document.getElementById(id) as HTMLImageElement | null;
+          return Boolean(el && el.complete && el.naturalWidth > 0);
+        },
+      );
+
       const violations = (
         window as unknown as { __cspViolations: Array<{ directive: string; blockedURI: string }> }
       ).__cspViolations;
@@ -292,6 +311,7 @@ test.describe('Phase 1 E2E Smoke (Test 30)', () => {
         fetchStatus: fetchRes.status,
         blobSize: blob.size,
         imgLoaded,
+        brandLogosLoaded,
         violationsCount: violations.length,
       };
     }, TEST_SUPABASE_HOST);
@@ -300,6 +320,7 @@ test.describe('Phase 1 E2E Smoke (Test 30)', () => {
       fetchStatus: 200,
       blobSize: 67,
       imgLoaded: true,
+      brandLogosLoaded: true,
       violationsCount: 0,
     });
 
