@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '../../lib/api/client';
+import { ActionMenu, buildClassActionMenuItems } from '../../components/ui/ActionMenu';
 import {
   ApiClientError,
   type BatchDto,
@@ -173,7 +174,7 @@ export function TeacherSchedulePage() {
         <div>
           <h1 className="text-2xl font-bold text-brand-brown">Live Classes & Class Schedule</h1>
           <p className="mt-1 text-sm text-brand-muted">
-            Schedule LIVE (YouTube unlisted) or OFFLINE classes for your assigned batches in IST. Overlapping classes are blocked automatically (D-38).
+            Schedule live or offline classes for your assigned batches. Overlapping classes are blocked automatically. All times are in Indian Standard Time.
           </p>
         </div>
         <button
@@ -258,66 +259,79 @@ export function TeacherSchedulePage() {
                     <p className="mt-1 font-bold text-brand-brown">{c.status}</p>
                   </td>
                   <td className="px-4 py-3 text-right">
-                    <div className="flex flex-wrap justify-end gap-1.5">
-                      {c.classType === 'LIVE' && c.status === 'SCHEDULED' ? (
+                    <div className="inline-flex items-center justify-end gap-2">
+                      {c.status === 'SCHEDULED' && c.isPublished ? (
+                        c.classType === 'LIVE' ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              changeStatusMutation.mutate({ id: c.id, status: 'LIVE' })
+                            }
+                            className="inline-flex min-h-[44px] items-center rounded-xl bg-brand-brown px-3.5 py-2 text-xs font-bold text-white transition hover:bg-brand-brown-hover"
+                          >
+                            Go Live
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setAttendanceClassId(c.id)}
+                            className="inline-flex min-h-[44px] items-center rounded-xl bg-brand-blue-pale px-3.5 py-2 text-xs font-bold text-brand-text transition hover:bg-brand-blue"
+                          >
+                            Attendance
+                          </button>
+                        )
+                      ) : c.status === 'SCHEDULED' && !c.isPublished ? (
                         <button
                           type="button"
                           onClick={() =>
-                            changeStatusMutation.mutate({ id: c.id, status: 'LIVE' })
+                            togglePublishMutation.mutate({
+                              id: c.id,
+                              nextPublished: true,
+                            })
                           }
-                          className="rounded-lg bg-brand-brown px-2.5 py-1 text-xs font-bold text-white hover:bg-brand-brown-hover"
+                          className="inline-flex min-h-[44px] items-center rounded-xl bg-brand-brown px-3.5 py-2 text-xs font-bold text-white transition hover:bg-brand-brown-hover"
                         >
-                          Go Live
+                          Publish to Students
                         </button>
-                      ) : null}
-                      {c.status === 'LIVE' ? (
+                      ) : c.status === 'LIVE' ? (
                         <button
                           type="button"
                           onClick={() =>
                             changeStatusMutation.mutate({ id: c.id, status: 'COMPLETED' })
                           }
-                          className="rounded-lg bg-brand-blue px-2.5 py-1 text-xs font-bold text-brand-text hover:bg-brand-blue-dark"
+                          className="inline-flex min-h-[44px] items-center rounded-xl bg-brand-blue px-3.5 py-2 text-xs font-bold text-brand-text transition hover:bg-brand-blue-dark"
                         >
                           End Class
                         </button>
-                      ) : null}
-                      {c.classType === 'LIVE' && c.status === 'COMPLETED' ? (
+                      ) : (
                         <button
                           type="button"
-                          onClick={() => publishRecordingMutation.mutate(c.id)}
-                          className="rounded-lg bg-brand-blue px-2.5 py-1 text-xs font-bold text-brand-text hover:bg-brand-blue-dark"
+                          onClick={() => setAttendanceClassId(c.id)}
+                          className="inline-flex min-h-[44px] items-center rounded-xl bg-brand-blue-pale px-3.5 py-2 text-xs font-bold text-brand-text transition hover:bg-brand-blue"
                         >
-                          Publish Recording
+                          Attendance
                         </button>
-                      ) : null}
-                      <button
-                        type="button"
-                        onClick={() => setAttendanceClassId(c.id)}
-                        className="rounded-lg bg-brand-blue-pale px-2.5 py-1 text-xs font-bold text-brand-text hover:bg-brand-blue"
-                      >
-                        Attendance
-                      </button>
-                      {c.classType === 'LIVE' ? (
-                        <button
-                          type="button"
-                          onClick={() => setJoinsClassId(c.id)}
-                          className="rounded-lg border border-brand-border bg-white px-2.5 py-1 text-xs font-semibold text-brand-text hover:bg-brand-beige"
-                        >
-                          View Joins
-                        </button>
-                      ) : null}
-                      <button
-                        type="button"
-                        onClick={() =>
-                          togglePublishMutation.mutate({
-                            id: c.id,
-                            nextPublished: !c.isPublished,
-                          })
-                        }
-                        className="rounded-lg border border-brand-border bg-white px-2.5 py-1 text-xs font-semibold text-brand-text hover:bg-brand-beige"
-                      >
-                        {c.isPublished ? 'Move to Draft' : 'Publish to Students'}
-                      </button>
+                      )}
+                      <ActionMenu
+                        personName={c.title}
+                        items={buildClassActionMenuItems({
+                          classType: c.classType,
+                          status: c.status,
+                          isPublished: c.isPublished,
+                          publishLabel: 'Publish to Students',
+                          unpublishLabel: 'Move to Draft',
+                          onGoLive: () =>
+                            changeStatusMutation.mutate({ id: c.id, status: 'LIVE' }),
+                          onPublishRecording: () => publishRecordingMutation.mutate(c.id),
+                          onAttendance: () => setAttendanceClassId(c.id),
+                          onViewJoins: () => setJoinsClassId(c.id),
+                          onTogglePublish: () =>
+                            togglePublishMutation.mutate({
+                              id: c.id,
+                              nextPublished: !c.isPublished,
+                            }),
+                        })}
+                      />
                     </div>
                   </td>
                 </tr>
@@ -355,7 +369,7 @@ export function TeacherSchedulePage() {
               </button>
             </div>
             <p className="text-xs text-brand-muted">
-              Join records capture each student&apos;s first Join timestamp while the class was LIVE (D-15). They serve as evidence for Phase 5 attendance.
+              Join records capture each student&apos;s first join time while the class was live, helping you verify attendance.
             </p>
             {joinsQuery.isLoading ? (
               <p className="text-xs text-brand-muted">Loading join records…</p>
@@ -461,8 +475,8 @@ export function TeacherSchedulePage() {
                   onChange={(e) => setClassType(e.target.value as ClassType)}
                   className="mt-1 w-full rounded-xl border border-brand-border bg-white px-3 py-2 text-sm"
                 >
-                  <option value="LIVE">LIVE (YouTube Unlisted)</option>
-                  <option value="OFFLINE">OFFLINE (Classroom)</option>
+                  <option value="LIVE">Live Online Class</option>
+                  <option value="OFFLINE">Offline Classroom</option>
                 </select>
               </div>
             </div>
@@ -618,7 +632,7 @@ export function TeacherMaterialsPage() {
     } catch (err) {
       setBanner({
         kind: 'error',
-        text: err instanceof ApiClientError ? err.message : 'Failed to get signed download link.',
+        text: err instanceof ApiClientError ? err.message : 'Failed to open download link.',
       });
     }
   };
@@ -629,7 +643,7 @@ export function TeacherMaterialsPage() {
         <div>
           <h1 className="text-2xl font-bold text-brand-brown">Upload Notes & Study Material</h1>
           <p className="mt-1 text-sm text-brand-muted">
-            Upload PDF, DOC/DOCX, PPT/PPTX, JPG or PNG files (up to 25 MB) for your assigned batches. Files are validated by binary signature and stored in private Supabase Storage.
+            Upload PDF, Word, PowerPoint, JPG or PNG study notes (up to 25 MB) for your assigned batches.
           </p>
         </div>
         <button
@@ -707,9 +721,9 @@ export function TeacherMaterialsPage() {
                     <button
                       type="button"
                       onClick={() => void handleDownload(m.id)}
-                      className="rounded-lg bg-brand-blue px-3 py-1.5 text-xs font-bold text-brand-text hover:bg-brand-blue-dark"
+                      className="inline-flex min-h-[44px] items-center rounded-xl bg-brand-blue px-3.5 py-2 text-xs font-bold text-brand-text transition hover:bg-brand-blue-dark"
                     >
-                      Signed Download (5m)
+                      Download
                     </button>
                   </td>
                 </tr>
@@ -911,9 +925,9 @@ export function TeacherLecturesPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-brand-brown">Recorded Lectures (YouTube Unlisted)</h1>
+          <h1 className="text-2xl font-bold text-brand-brown">Recorded Lectures</h1>
           <p className="mt-1 text-sm text-brand-muted">
-            Add YouTube unlisted lecture links for your assigned batches. CoachingOS validates the YouTube domain and stores the 11-character video ID only (D-12).
+            Add recorded lecture links for your assigned batches so enrolled students can watch them inside the portal.
           </p>
         </div>
         <button

@@ -21,6 +21,7 @@ Required variables validated at startup by `backend/src/config/env.ts` (Zod):
 - `LOGIN_IP_MAX_FAILURES` — generous per-IP failed-login threshold (default `300` per `LOGIN_IP_WINDOW_SECONDS=900`, D-46; no account lockout)
 - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_BUCKET_MATERIALS` — private Supabase Storage configuration (example: `SUPABASE_BUCKET_MATERIALS=materials`; the bucket name is only whatever the `SUPABASE_BUCKET_MATERIALS` env variable holds)
 - `APP_TIMEZONE` — `Asia/Kolkata`
+- `DEMO_YOUTUBE_ID` (optional) — 11-character YouTube video ID used by the staging/development demo seed (`npm run seed:demo`); defaults to the placeholder `DEMO_VIDEO1` when not set.
 
 There are **no email provider variables** in Version 1 (D-02).
 

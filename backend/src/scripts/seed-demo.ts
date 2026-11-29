@@ -257,6 +257,11 @@ export async function runDemoSeed(opts: {
     });
 
     // 6. Sample Scheduled Live Class & Recorded Lecture
+    const rawDemoYoutubeId = (process.env.DEMO_YOUTUBE_ID ?? '').trim();
+    const demoYoutubeId = /^[A-Za-z0-9_-]{11}$/.test(rawDemoYoutubeId)
+      ? rawDemoYoutubeId
+      : 'DEMO_VIDEO1';
+
     const tomorrowStart = new Date(Date.now() + 20 * 3600_000);
     const tomorrowEnd = new Date(tomorrowStart.getTime() + 60 * 60_000);
     await tx.classSession.create({
@@ -268,7 +273,7 @@ export async function runDemoSeed(opts: {
         classType: 'LIVE',
         status: 'SCHEDULED',
         isPublished: true,
-        youtubeVideoId: 'dQw4w9WgXcQ',
+        youtubeVideoId: demoYoutubeId,
         scheduledStart: tomorrowStart,
         scheduledEnd: tomorrowEnd,
         createdById: teacher1.id,
@@ -281,7 +286,7 @@ export async function runDemoSeed(opts: {
         courseId: courseJee.id,
         uploadedById: teacher1.id,
         title: 'Chemical Kinetics Complete Revision',
-        youtubeVideoId: 'dQw4w9WgXcQ',
+        youtubeVideoId: demoYoutubeId,
         durationMinutes: 55,
         isPublished: true,
         publishedAt: new Date(),

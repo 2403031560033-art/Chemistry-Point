@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '../../lib/api/client';
+import { CompactBatchChips } from '../../components/ui/ActionMenu';
 import {
   ApiClientError,
   type CourseFeePlanItemDto,
@@ -382,9 +383,17 @@ export function StaffFeesPage({ mode }: Props) {
                     </td>
                     <td className="px-3 py-2.5">
                       <p className="font-semibold text-brand-text">{acc.course.title}</p>
-                      <p className="text-brand-muted">
-                        {acc.student.batches.map((b) => `${b.code} (${b.name})`).join(', ') || '—'}
-                      </p>
+                      <div className="mt-1">
+                        <CompactBatchChips
+                          personName={acc.student.name}
+                          batches={acc.student.batches.map((b) => ({
+                            id: b.id,
+                            name: b.name,
+                            code: b.code,
+                          }))}
+                          emptyLabel="—"
+                        />
+                      </div>
                     </td>
                     <td className="px-3 py-2.5 font-semibold">
                       {formatPaiseAsRupees(acc.totalFeePaise)}
@@ -397,7 +406,7 @@ export function StaffFeesPage({ mode }: Props) {
                     </td>
                     <td className="px-3 py-2.5">{acc.nextDueDate ?? 'All Paid'}</td>
                     <td className="px-3 py-2.5 text-right">
-                      <div className="flex justify-end gap-1.5">
+                      <div className="inline-flex items-center justify-end gap-2">
                         {acc.outstandingPaise > 0 ? (
                           <button
                             type="button"
@@ -409,7 +418,7 @@ export function StaffFeesPage({ mode }: Props) {
                               );
                               setPayIdemKey(`idem-${acc.id}-${Date.now()}`);
                             }}
-                            className="rounded-lg bg-brand-brown px-2.5 py-1 text-xs font-bold text-white hover:bg-brand-brown-hover"
+                            className="inline-flex min-h-[44px] items-center rounded-xl bg-brand-brown px-3.5 py-2 text-xs font-bold text-white transition hover:bg-brand-brown-hover"
                           >
                             Record Payment
                           </button>
@@ -417,7 +426,7 @@ export function StaffFeesPage({ mode }: Props) {
                         <button
                           type="button"
                           onClick={() => setSelectedAccountId(acc.id)}
-                          className="rounded-lg border border-brand-border bg-white px-2.5 py-1 text-xs font-semibold hover:bg-brand-beige"
+                          className="inline-flex min-h-[44px] items-center rounded-xl border border-brand-border bg-white px-3.5 py-2 text-xs font-semibold transition hover:bg-brand-beige"
                         >
                           Ledger & Receipts
                         </button>
@@ -499,7 +508,7 @@ export function StaffFeesPage({ mode }: Props) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-lg font-bold text-brand-brown">
-                Fee Ledger & Receipts — {detailQuery.data.student.name} (
+                Payment History & Receipts — {detailQuery.data.student.name} (
                 {detailQuery.data.student.loginId})
               </h2>
               <p className="text-xs text-brand-muted">
@@ -543,10 +552,10 @@ export function StaffFeesPage({ mode }: Props) {
               ))}
             </div>
 
-            {/* Append-only Ledger & Receipts */}
+            {/* Payment History & Receipts */}
             <div className="space-y-2">
               <h3 className="text-xs font-bold uppercase text-brand-muted">
-                Append-Only Ledger & Receipts
+                Payment History & Receipts
               </h3>
               {detailQuery.data.ledgerEntries.length === 0 ? (
                 <p className="text-xs text-brand-muted">No payments recorded yet.</p>

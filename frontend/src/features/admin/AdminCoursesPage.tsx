@@ -5,6 +5,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { apiRequest } from '../../lib/api/client';
 import {
+  ActionMenu,
+  CompactBatchChips,
+  buildCourseActionMenuItems,
+} from '../../components/ui/ActionMenu';
+import {
   ApiClientError,
   type CourseDto,
   type CourseStatus,
@@ -548,9 +553,16 @@ export function AdminCoursesPage() {
                       </span>
                     </td>
                     <td className="py-3 pr-4 text-xs text-brand-muted">
-                      {c.batches && c.batches.length > 0
-                        ? c.batches.map((b) => `${b.name} (${b.code})`).join(', ')
-                        : '—'}
+                      <CompactBatchChips
+                        personName={c.title}
+                        batches={(c.batches ?? []).map((b) => ({
+                          id: b.id,
+                          name: b.name,
+                          code: b.code,
+                          type: b.type,
+                        }))}
+                        emptyLabel="—"
+                      />
                     </td>
                     <td className="py-3 pr-4">
                       <span
@@ -568,7 +580,7 @@ export function AdminCoursesPage() {
                       </span>
                     </td>
                     <td className="py-3 text-right">
-                      <div className="inline-flex flex-wrap justify-end gap-1.5">
+                      <div className="inline-flex items-center justify-end gap-2">
                         <button
                           type="button"
                           onClick={() => {
@@ -579,46 +591,24 @@ export function AdminCoursesPage() {
                               description: c.description ?? '',
                             });
                           }}
-                          className="rounded-lg border border-brand-border bg-white px-2.5 py-1 text-xs font-semibold text-brand-text hover:bg-brand-beige"
+                          className="inline-flex min-h-[44px] items-center rounded-xl border border-brand-border bg-white px-3.5 py-2 text-xs font-semibold text-brand-text transition hover:bg-brand-beige"
                         >
                           Edit
                         </button>
-                        {c.status !== 'ACTIVE' ? (
-                          <button
-                            type="button"
-                            onClick={() => courseStatusMutation.mutate({ id: c.id, status: 'ACTIVE' })}
-                            className="rounded-lg border border-brand-success/40 px-2.5 py-1 text-xs font-semibold text-brand-success"
-                          >
-                            Activate
-                          </button>
-                        ) : null}
-                        {c.status !== 'COMPLETED' && c.status !== 'ARCHIVED' ? (
-                          <button
-                            type="button"
-                            onClick={() => courseStatusMutation.mutate({ id: c.id, status: 'COMPLETED' })}
-                            className="rounded-lg border border-brand-border bg-white px-2.5 py-1 text-xs font-semibold text-brand-text"
-                          >
-                            Complete
-                          </button>
-                        ) : null}
-                        {c.status === 'ACTIVE' ? (
-                          <button
-                            type="button"
-                            onClick={() => courseStatusMutation.mutate({ id: c.id, status: 'INACTIVE' })}
-                            className="rounded-lg border border-brand-warning/40 px-2.5 py-1 text-xs font-semibold text-brand-warning"
-                          >
-                            Deactivate
-                          </button>
-                        ) : null}
-                        {c.status !== 'ARCHIVED' ? (
-                          <button
-                            type="button"
-                            onClick={() => courseStatusMutation.mutate({ id: c.id, status: 'ARCHIVED' })}
-                            className="rounded-lg border border-brand-error/40 px-2.5 py-1 text-xs font-semibold text-brand-error"
-                          >
-                            Archive
-                          </button>
-                        ) : null}
+                        <ActionMenu
+                          personName={c.title}
+                          items={buildCourseActionMenuItems({
+                            status: c.status,
+                            onComplete: () =>
+                              courseStatusMutation.mutate({ id: c.id, status: 'COMPLETED' }),
+                            onActivate: () =>
+                              courseStatusMutation.mutate({ id: c.id, status: 'ACTIVE' }),
+                            onDeactivate: () =>
+                              courseStatusMutation.mutate({ id: c.id, status: 'INACTIVE' }),
+                            onArchive: () =>
+                              courseStatusMutation.mutate({ id: c.id, status: 'ARCHIVED' }),
+                          })}
+                        />
                       </div>
                     </td>
                   </tr>

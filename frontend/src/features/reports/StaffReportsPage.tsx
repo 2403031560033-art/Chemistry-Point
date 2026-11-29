@@ -105,8 +105,8 @@ export function StaffReportsPage({ mode }: { mode: 'admin' | 'manager' }) {
           </h1>
           <p className="mt-0.5 text-sm text-brand-muted">
             {mode === 'admin'
-              ? 'Real database reports for Fee Collection, Batch Attendance, Published Tests, and Institute People (Asia/Kolkata IST).'
-              : 'Real database fee collection report net of reversals, split by payment method, and overdue instalments (Asia/Kolkata IST).'}
+              ? 'Fee collection, batch attendance, published tests, and institute people reports. All dates are in Indian Standard Time.'
+              : 'Fee collection summary net of reversals, split by payment method, and overdue instalments. All dates are in Indian Standard Time.'}
           </p>
         </div>
 
@@ -353,7 +353,7 @@ export function StaffReportsPage({ mode }: { mode: 'admin' | 'manager' }) {
                 Batch Attendance Report ({from} to {to} IST)
               </h2>
               <p className="text-xs text-brand-muted">
-                Formula (Phase 5A): <code>round(((PRESENT + LATE) / totalMarkedRecords) * 100)</code>.
+                Formula: <code>round(((PRESENT + LATE) / totalMarkedRecords) * 100)</code>.
               </p>
             </div>
             <button

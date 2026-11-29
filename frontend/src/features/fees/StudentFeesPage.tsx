@@ -123,7 +123,7 @@ export function StudentFeesPage() {
                       <button
                         type="button"
                         onClick={() => setActiveReceiptId(r.id)}
-                        className="rounded-lg bg-brand-brown px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-brown-hover"
+                        className="inline-flex min-h-[44px] items-center rounded-xl bg-brand-brown px-3.5 py-2 text-xs font-bold text-white transition hover:bg-brand-brown-hover"
                       >
                         View / Print Receipt
                       </button>

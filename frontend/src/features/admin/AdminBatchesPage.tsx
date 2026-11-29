@@ -4,6 +4,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { apiRequest } from '../../lib/api/client';
+import {
+  ActionMenu,
+  CompactBatchChips,
+  buildBatchActionMenuItems,
+} from '../../components/ui/ActionMenu';
 import { StaffRankerSection } from '../ranker/StaffRankerSection';
 import {
   ApiClientError,
@@ -660,10 +665,29 @@ export function AdminBatchesPage() {
                       </span>
                     </td>
                     <td className="py-3 pr-4 text-xs text-brand-muted">
-                      {b.courses.length > 0 ? b.courses.map((c) => c.title).join(', ') : '—'}
+                      <CompactBatchChips
+                        personName={b.name}
+                        batches={b.courses.map((c) => ({
+                          id: c.id,
+                          name: c.title,
+                        }))}
+                        emptyLabel="—"
+                        itemNoun="courses"
+                        popoverHeading="Courses"
+                      />
                     </td>
                     <td className="py-3 pr-4 text-xs text-brand-muted">
-                      {b.teachers.length > 0 ? b.teachers.map((t) => t.name).join(', ') : '—'}
+                      <CompactBatchChips
+                        personName={b.name}
+                        batches={b.teachers.map((t) => ({
+                          id: t.id,
+                          name: t.name,
+                          code: t.loginId,
+                        }))}
+                        emptyLabel="—"
+                        itemNoun="teachers"
+                        popoverHeading="Teachers"
+                      />
                     </td>
                     <td className="py-3 pr-4 font-semibold text-brand-text">
                       {b.activeStudentCount ?? 0}
@@ -684,69 +708,41 @@ export function AdminBatchesPage() {
                       </span>
                     </td>
                     <td className="py-3 text-right">
-                      <div className="inline-flex flex-wrap justify-end gap-1.5">
+                      <div className="inline-flex items-center justify-end gap-2">
                         <button
                           type="button"
                           onClick={() => setDetailBatchId(b.id)}
-                          className="rounded-lg bg-brand-blue-pale px-2.5 py-1 text-xs font-bold text-brand-text hover:bg-brand-blue"
+                          className="inline-flex min-h-[44px] items-center rounded-xl bg-brand-blue-pale px-3.5 py-2 text-xs font-bold text-brand-text transition hover:bg-brand-blue"
                         >
                           Manage & roster
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingBatch(b);
-                            editForm.reset({
-                              name: b.name,
-                              code: b.code,
-                              type: b.type,
-                              examTrack: b.examTrack ?? 'BOARDS',
-                              academicYear: b.academicYear ?? '',
-                              description: b.description ?? '',
-                              startDate: b.startDate ?? '',
-                              endDate: b.endDate ?? '',
-                            });
-                          }}
-                          className="rounded-lg border border-brand-border bg-white px-2.5 py-1 text-xs font-semibold text-brand-text"
-                        >
-                          Edit
-                        </button>
-                        {b.status !== 'ACTIVE' ? (
-                          <button
-                            type="button"
-                            onClick={() => statusMutation.mutate({ id: b.id, status: 'ACTIVE' })}
-                            className="rounded-lg border border-brand-success/40 px-2.5 py-1 text-xs font-semibold text-brand-success"
-                          >
-                            Activate
-                          </button>
-                        ) : null}
-                        {b.status !== 'COMPLETED' && b.status !== 'ARCHIVED' ? (
-                          <button
-                            type="button"
-                            onClick={() => statusMutation.mutate({ id: b.id, status: 'COMPLETED' })}
-                            className="rounded-lg border border-brand-border bg-white px-2.5 py-1 text-xs font-semibold text-brand-text"
-                          >
-                            Complete
-                          </button>
-                        ) : null}
-                        {b.status === 'ACTIVE' ? (
-                          <button
-                            type="button"
-                            onClick={() => statusMutation.mutate({ id: b.id, status: 'INACTIVE' })}
-                            className="rounded-lg border border-brand-warning/40 px-2.5 py-1 text-xs font-semibold text-brand-warning"
-                          >
-                            Deactivate
-                          </button>
-                        ) : null}
-                        {b.status !== 'ARCHIVED' ? (
-                          <button
-                            type="button"
-                            onClick={() => statusMutation.mutate({ id: b.id, status: 'ARCHIVED' })}
-                            className="rounded-lg border border-brand-error/40 px-2.5 py-1 text-xs font-semibold text-brand-error"
-                          >
-                            Archive
-                          </button>
-                        ) : null}
+                        <ActionMenu
+                          personName={b.name}
+                          items={buildBatchActionMenuItems({
+                            status: b.status,
+                            onEdit: () => {
+                              setEditingBatch(b);
+                              editForm.reset({
+                                name: b.name,
+                                code: b.code,
+                                type: b.type,
+                                examTrack: b.examTrack ?? 'BOARDS',
+                                academicYear: b.academicYear ?? '',
+                                description: b.description ?? '',
+                                startDate: b.startDate ?? '',
+                                endDate: b.endDate ?? '',
+                              });
+                            },
+                            onComplete: () =>
+                              statusMutation.mutate({ id: b.id, status: 'COMPLETED' }),
+                            onActivate: () =>
+                              statusMutation.mutate({ id: b.id, status: 'ACTIVE' }),
+                            onDeactivate: () =>
+                              statusMutation.mutate({ id: b.id, status: 'INACTIVE' }),
+                            onArchive: () =>
+                              statusMutation.mutate({ id: b.id, status: 'ARCHIVED' }),
+                          })}
+                        />
                       </div>
                     </td>
                   </tr>

@@ -201,11 +201,11 @@ export function AdminSettingsPage() {
         </form>
       </section>
 
-      {/* Quick Create Manager Account (D-39b) */}
+      {/* Quick Create Manager Account */}
       <section className="space-y-4 rounded-2xl border border-brand-border bg-brand-surface p-6 shadow-sm">
         <div>
           <h2 className="text-lg font-bold text-brand-brown">
-            Create Fees Manager Account (D-39b)
+            Create Fees Manager Account
           </h2>
           <p className="text-xs text-brand-muted">
             Managers have a fees-only portal to view fee accounts, upcoming/overdue lists, record payments, and print receipts.

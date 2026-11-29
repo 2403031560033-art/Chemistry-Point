@@ -627,7 +627,7 @@ export function StudentPlannerPage() {
                                       status: 'COMPLETED',
                                     })
                                   }
-                                  className="rounded-lg bg-brand-brown px-2.5 py-1 text-xs font-semibold text-brand-surface"
+                                  className="inline-flex min-h-[44px] items-center rounded-xl bg-brand-brown px-3.5 py-2 text-xs font-semibold text-brand-surface transition hover:bg-brand-brown-hover"
                                 >
                                   Complete
                                 </button>
@@ -643,7 +643,7 @@ export function StudentPlannerPage() {
                                       status: 'SKIPPED',
                                     })
                                   }
-                                  className="rounded-lg border border-brand-border bg-white px-2.5 py-1 text-xs font-semibold text-brand-text"
+                                  className="inline-flex min-h-[44px] items-center rounded-xl border border-brand-border bg-white px-3.5 py-2 text-xs font-semibold text-brand-text transition hover:bg-brand-beige"
                                 >
                                   Skip
                                 </button>
@@ -657,7 +657,7 @@ export function StudentPlannerPage() {
                                   setEditDurationMinutes(task.durationMinutes);
                                   setEditDayIndex(task.dayIndex);
                                 }}
-                                className="rounded-lg border border-brand-border bg-white px-2.5 py-1 text-xs font-semibold text-brand-brown"
+                                className="inline-flex min-h-[44px] items-center rounded-xl border border-brand-border bg-white px-3.5 py-2 text-xs font-semibold text-brand-brown transition hover:bg-brand-beige"
                               >
                                 Edit / Reschedule
                               </button>

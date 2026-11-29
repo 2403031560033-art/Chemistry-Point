@@ -321,7 +321,8 @@ test.describe('Phase 1 E2E Smoke (Test 30)', () => {
 
     // Phase 5A: Teacher opens Attendance sheet -> sees pre-filled suggestion from Join -> saves -> Student sees own attendance & 100%
     await teacherPage.getByRole('link', { name: 'Live classes', exact: true }).click();
-    await teacherPage.getByRole('button', { name: /^attendance$/i }).click();
+    await teacherPage.getByRole('button', { name: 'More actions for Thermodynamics Live Session 1' }).click();
+    await teacherPage.getByRole('menuitem', { name: /^attendance$/i }).click();
     await expect(teacherPage.getByText(/pre-filled suggestion from live class join records/i)).toBeVisible();
     await expect(teacherPage.getByLabel(/attendance status for ananya singh/i)).toHaveValue('PRESENT');
     await teacherPage.getByRole('button', { name: /save attendance/i }).click();
@@ -363,7 +364,8 @@ test.describe('Phase 1 E2E Smoke (Test 30)', () => {
     await expect(studentPage.getByText(/result pending teacher publication/i).first()).toBeVisible();
 
     // Teacher publishes results -> Student reloads and sees own marks (4 / 4)
-    await teacherPage.getByRole('button', { name: /publish results/i }).click();
+    await teacherPage.getByRole('button', { name: 'More actions for Unit Test 1 — Solutions' }).click();
+    await teacherPage.getByRole('menuitem', { name: /publish results/i }).click();
     await expect(teacherPage.getByRole('status')).toContainText('Published results');
 
     await studentPage.reload();
@@ -419,7 +421,8 @@ test.describe('Phase 1 E2E Smoke (Test 30)', () => {
     await teacherPage.getByRole('dialog', { name: 'Manual Subjective Grading' }).getByRole('button', { name: /^close$/i }).click();
     await teacherPage.getByRole('dialog', { name: 'Assessment Results' }).getByRole('button', { name: /^close$/i }).click();
 
-    await subjectiveRow.getByRole('button', { name: /publish results/i }).click();
+    await subjectiveRow.getByRole('button', { name: 'More actions for Boards Subjective 1' }).click();
+    await teacherPage.getByRole('menuitem', { name: /publish results/i }).click();
     await expect(teacherPage.getByRole('status')).toContainText('Published results for "Boards Subjective 1"');
 
     // Student sees own marks & comment (and NEVER the model answer)
@@ -520,8 +523,8 @@ test.describe('Phase 1 E2E Smoke (Test 30)', () => {
     await adminPage.getByLabel(/batch code/i).fill('RNK-ELITE-1');
     await adminPage.getByLabel(/^batch type$/i).selectOption('RANKER');
     await adminPage.getByLabel(/^exam track$/i).selectOption('JEE');
-    await adminPage.getByLabel(/Class 12 Physical Chemistry/i).check();
-    await adminPage.getByLabel(/Prof\. R\. K\. Gupta/i).check();
+    await adminPage.getByRole('checkbox', { name: /Class 12 Physical Chemistry/i }).check();
+    await adminPage.getByRole('checkbox', { name: /Prof\. R\. K\. Gupta/i }).check();
     await adminPage.getByRole('button', { name: /^create batch$/i }).click();
     await expect(adminPage.getByRole('status').first()).toContainText('Ranker JEE Elite');
 
@@ -537,6 +540,9 @@ test.describe('Phase 1 E2E Smoke (Test 30)', () => {
     await studentPage.getByRole('link', { name: 'Planner' }).click();
     await expect(studentPage.getByRole('heading', { name: /weekly study planner/i })).toBeVisible();
 
+    for (const dayName of ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']) {
+      await studentPage.getByLabel(dayName).fill('2');
+    }
     await studentPage.getByPlaceholder(/Topic 1 \(e\.g\. Electrochemistry\)/i).fill('Electrochemistry Nernst');
     await studentPage.getByPlaceholder(/e\.g\. Complete 150 JEE Advanced PYQs/i).fill('Master Nernst and Faraday laws');
     await studentPage.getByRole('button', { name: /submit weekly check-in & generate plan/i }).click();

@@ -209,7 +209,7 @@ async function main() {
         classType: 'LIVE',
         status: 'LIVE',
         isPublished: true,
-        youtubeVideoId: 'dQw4w9WgXcQ',
+        youtubeVideoId: 'DEMO_VIDEO1',
         scheduledStart: new Date(Date.now() - 10 * 60_000),
         scheduledEnd: new Date(Date.now() + 50 * 60_000),
       },

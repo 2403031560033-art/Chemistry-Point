@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '../../lib/api/client';
+import { CompactBatchChips } from '../../components/ui/ActionMenu';
 import {
   ApiClientError,
   type BatchDto,
@@ -153,7 +154,7 @@ export function StaffRankerSection({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <span className="inline-block rounded-full bg-brand-brown px-2.5 py-0.5 text-xs font-bold text-brand-surface">
-            Ranker Batch (Phase 7A)
+            Ranker Batch
           </span>
           <h2 className="mt-1 text-xl font-bold text-brand-brown">
             Ranker Candidates, Teacher Recommendations & Weekly Reports
@@ -230,7 +231,16 @@ export function StaffRankerSection({
                       <span className="text-brand-muted">({c.studentLoginId})</span>
                     </td>
                     <td className="py-2.5 pr-3 text-brand-muted">
-                      {c.batches.map((b) => `${b.name} (${b.code})`).join(', ') || '—'}
+                      <CompactBatchChips
+                        personName={c.studentName}
+                        batches={c.batches.map((b) => ({
+                          id: b.id,
+                          name: b.name,
+                          code: b.code,
+                          type: b.type,
+                        }))}
+                        emptyLabel="—"
+                      />
                     </td>
                     <td className="py-2.5 pr-3 font-bold text-brand-brown">
                       {c.publishedResultCount > 0 ? `${c.averagePercentage}%` : '0% (No results)'}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest, CSRF_HEADER, CSRF_HEADER_VALUE, getAccessToken } from '../../lib/api/client';
+import { ActionMenu, buildAssessmentActionMenuItems } from '../../components/ui/ActionMenu';
 import {
   ApiClientError,
   type AssessmentType,
@@ -209,7 +210,7 @@ export function StaffAssessmentsPage({ mode }: Props) {
         },
       ),
     onSuccess: () => {
-      setBanner({ kind: 'success', text: 'Grade saved and audit-logged.' });
+      setBanner({ kind: 'success', text: 'Grade saved.' });
       void queryClient.invalidateQueries({ queryKey: [mode, 'assessments'] });
     },
     onError: (err) => {
@@ -302,7 +303,7 @@ export function StaffAssessmentsPage({ mode }: Props) {
         body: { studentUserId, reason, windowHours: 24 },
       }),
     onSuccess: () => {
-      setBanner({ kind: 'success', text: 'Re-attempt granted (24-hour window) and audit-logged.' });
+      setBanner({ kind: 'success', text: 'Re-attempt granted (24-hour window).' });
       void queryClient.invalidateQueries({ queryKey: [mode, 'assessments'] });
     },
     onError: (err) => {
@@ -438,41 +439,36 @@ export function StaffAssessmentsPage({ mode }: Props) {
                     ) : null}
                   </td>
                   <td className="px-4 py-3 text-right">
-                    <div className="flex flex-wrap justify-end gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedId(a.id)}
-                        className="rounded-lg border border-brand-border bg-white px-2.5 py-1 text-xs font-semibold text-brand-text hover:bg-brand-beige"
-                      >
-                        Questions
-                      </button>
+                    <div className="inline-flex items-center justify-end gap-2">
                       {a.status === 'DRAFT' ? (
                         <button
                           type="button"
-                          onClick={() => publishMutation.mutate(a.id)}
-                          className="rounded-lg bg-brand-brown px-2.5 py-1 text-xs font-bold text-white hover:bg-brand-brown-hover"
+                          onClick={() => setSelectedId(a.id)}
+                          className="inline-flex min-h-[44px] items-center rounded-xl border border-brand-border bg-white px-3.5 py-2 text-xs font-semibold text-brand-text transition hover:bg-brand-beige"
                         >
-                          Publish
+                          Questions
                         </button>
-                      ) : null}
-                      {(a.type === 'TEST' || a.type === 'SUBJECTIVE') &&
-                      a.status !== 'DRAFT' &&
-                      !a.resultsPublished ? (
+                      ) : (
                         <button
                           type="button"
-                          onClick={() => publishResultsMutation.mutate(a.id)}
-                          className="rounded-lg bg-brand-blue px-2.5 py-1 text-xs font-bold text-brand-text hover:bg-brand-blue-dark"
+                          onClick={() => setResultsId(a.id)}
+                          className="inline-flex min-h-[44px] items-center rounded-xl bg-brand-blue-pale px-3.5 py-2 text-xs font-bold text-brand-text transition hover:bg-brand-blue"
                         >
-                          Publish Results
+                          Results
                         </button>
-                      ) : null}
-                      <button
-                        type="button"
-                        onClick={() => setResultsId(a.id)}
-                        className="rounded-lg bg-brand-blue-pale px-2.5 py-1 text-xs font-bold text-brand-text hover:bg-brand-blue"
-                      >
-                        Results
-                      </button>
+                      )}
+                      <ActionMenu
+                        personName={a.title}
+                        items={buildAssessmentActionMenuItems({
+                          type: a.type,
+                          status: a.status,
+                          resultsPublished: a.resultsPublished,
+                          onQuestions: () => setSelectedId(a.id),
+                          onResults: () => setResultsId(a.id),
+                          onPublish: () => publishMutation.mutate(a.id),
+                          onPublishResults: () => publishResultsMutation.mutate(a.id),
+                        })}
+                      />
                     </div>
                   </td>
                 </tr>
@@ -815,7 +811,7 @@ export function StaffAssessmentsPage({ mode }: Props) {
                             type="button"
                             onClick={() => {
                               const reason = window.prompt(
-                                'Reason for granting a 24h re-attempt (audit-logged):',
+                                'Reason for granting a 24h re-attempt:',
                               );
                               if (reason && reason.trim()) {
                                 grantReattemptMutation.mutate({

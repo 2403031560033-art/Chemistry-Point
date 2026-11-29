@@ -795,4 +795,543 @@ describe('Phase 8A Frontend Unit Tests', () => {
     expect(screen.queryByRole('menu', { name: 'All batches for Active Student' })).toBeNull();
     expect(plusBtn).toHaveFocus();
   });
+
+  it('9. Admin Batches ActionMenu lists only valid actions per batch status (ACTIVE vs COMPLETED vs ARCHIVED) and renders compact course/teacher chips', async () => {
+    const user = userEvent.setup();
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+
+      if (url.endsWith('/api/v1/auth/refresh')) {
+        return jsonResponse({
+          data: {
+            accessToken: 'admin-token',
+            user: {
+              id: 'a-1',
+              loginId: 'MAIN-ADMIN',
+              name: 'Main Admin',
+              role: 'ADMIN',
+              status: 'ACTIVE',
+              mustChangePassword: false,
+            },
+          },
+          meta: { requestId: 'req-1' },
+        });
+      }
+
+      if (url.includes('/api/v1/admin/batches')) {
+        return jsonResponse({
+          data: [
+            {
+              id: 'b-active',
+              name: 'Active JEE Batch',
+              code: 'JEE-ACT',
+              type: 'NORMAL',
+              examTrack: 'JEE',
+              status: 'ACTIVE',
+              academicYear: '2026-27',
+              description: null,
+              startDate: null,
+              endDate: null,
+              courses: [
+                { id: 'c1', title: 'Physical Chemistry', subject: { id: 'sub1', name: 'Chemistry' } },
+                { id: 'c2', title: 'Organic Chemistry', subject: { id: 'sub1', name: 'Chemistry' } },
+              ],
+              teachers: [
+                { id: 't1', name: 'Dr. Verma', loginId: 'TCH-01', subject: null },
+                { id: 't2', name: 'Prof. Sharma', loginId: 'TCH-02', subject: null },
+              ],
+              activeStudentCount: 18,
+            },
+            {
+              id: 'b-completed',
+              name: 'Completed Boards Batch',
+              code: 'BRD-CMP',
+              type: 'NORMAL',
+              examTrack: 'BOARDS',
+              status: 'COMPLETED',
+              academicYear: '2025-26',
+              description: null,
+              startDate: null,
+              endDate: null,
+              courses: [],
+              teachers: [],
+              activeStudentCount: 0,
+            },
+            {
+              id: 'b-archived',
+              name: 'Archived NEET Batch',
+              code: 'NEET-ARC',
+              type: 'NORMAL',
+              examTrack: 'NEET',
+              status: 'ARCHIVED',
+              academicYear: '2024-25',
+              description: null,
+              startDate: null,
+              endDate: null,
+              courses: [],
+              teachers: [],
+              activeStudentCount: 0,
+            },
+          ],
+          meta: { total: 3, page: 1, pageSize: 20 },
+        });
+      }
+
+      return jsonResponse({ data: [], meta: {} });
+    });
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/admin/batches']}>
+          <AuthProvider>
+            <AppRoutes />
+          </AuthProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Active JEE Batch')).toBeInTheDocument();
+    });
+
+    // Compact courses and teachers chips on Active JEE Batch
+    expect(screen.getByRole('button', { name: '+1 more courses for Active JEE Batch' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '+1 more teachers for Active JEE Batch' })).toBeInTheDocument();
+
+    // ACTIVE batch menu: Edit, Complete, Deactivate, Archive
+    await user.click(screen.getByRole('button', { name: 'More actions for Active JEE Batch' }));
+    expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual([
+      'Edit',
+      'Complete',
+      'Deactivate',
+      'Archive',
+    ]);
+    await user.keyboard('{Escape}');
+
+    // COMPLETED batch menu: Edit, Activate, Archive (no Complete, no Deactivate)
+    await user.click(screen.getByRole('button', { name: 'More actions for Completed Boards Batch' }));
+    expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual([
+      'Edit',
+      'Activate',
+      'Archive',
+    ]);
+    await user.keyboard('{Escape}');
+
+    // ARCHIVED batch menu: Edit, Activate (no Complete, no Deactivate, no Archive)
+    await user.click(screen.getByRole('button', { name: 'More actions for Archived NEET Batch' }));
+    expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual([
+      'Edit',
+      'Activate',
+    ]);
+    await user.keyboard('{Escape}');
+  });
+
+  it('10. Admin Courses ActionMenu lists only valid actions per course status (ACTIVE vs INACTIVE vs COMPLETED vs ARCHIVED) and marks Ranker batches in linked batches popover', async () => {
+    const user = userEvent.setup();
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+
+      if (url.endsWith('/api/v1/auth/refresh')) {
+        return jsonResponse({
+          data: {
+            accessToken: 'admin-token',
+            user: {
+              id: 'a-1',
+              loginId: 'MAIN-ADMIN',
+              name: 'Main Admin',
+              role: 'ADMIN',
+              status: 'ACTIVE',
+              mustChangePassword: false,
+            },
+          },
+          meta: { requestId: 'req-1' },
+        });
+      }
+
+      if (url.includes('/api/v1/admin/courses')) {
+        return jsonResponse({
+          data: [
+            {
+              id: 'c-active',
+              title: 'Active Physical Chemistry',
+              description: null,
+              status: 'ACTIVE',
+              subject: { id: 'sub-1', name: 'Chemistry', status: 'ACTIVE' },
+              batches: [
+                { id: 'b1', name: 'Normal JEE', code: 'JEE-1', type: 'NORMAL', status: 'ACTIVE' },
+                { id: 'b2', name: 'Ranker JEE', code: 'RNK-1', type: 'RANKER', status: 'ACTIVE' },
+              ],
+            },
+            {
+              id: 'c-completed',
+              title: 'Completed Organic Chemistry',
+              description: null,
+              status: 'COMPLETED',
+              subject: { id: 'sub-1', name: 'Chemistry', status: 'ACTIVE' },
+              batches: [],
+            },
+            {
+              id: 'c-archived',
+              title: 'Archived Inorganic Chemistry',
+              description: null,
+              status: 'ARCHIVED',
+              subject: { id: 'sub-1', name: 'Chemistry', status: 'ACTIVE' },
+              batches: [],
+            },
+          ],
+          meta: { total: 3, page: 1, pageSize: 20 },
+        });
+      }
+
+      return jsonResponse({ data: [], meta: {} });
+    });
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/admin/courses']}>
+          <AuthProvider>
+            <AppRoutes />
+          </AuthProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Active Physical Chemistry')).toBeInTheDocument();
+    });
+
+    // Linked batches popover on Active Physical Chemistry marks Ranker batch
+    await user.click(screen.getByRole('button', { name: '+1 more batches for Active Physical Chemistry' }));
+    const popoverItems = screen.getAllByRole('menuitem');
+    expect(popoverItems).toHaveLength(2);
+    expect(popoverItems[1]).toHaveTextContent('Ranker JEE (RNK-1)');
+    expect(popoverItems[1]).toHaveTextContent(/Ranker/i);
+    await user.keyboard('{Escape}');
+
+    // ACTIVE course menu: Complete, Deactivate, Archive (Edit is the visible primary button)
+    await user.click(screen.getByRole('button', { name: 'More actions for Active Physical Chemistry' }));
+    expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual([
+      'Complete',
+      'Deactivate',
+      'Archive',
+    ]);
+    await user.keyboard('{Escape}');
+
+    // COMPLETED course menu: Activate, Archive
+    await user.click(screen.getByRole('button', { name: 'More actions for Completed Organic Chemistry' }));
+    expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual([
+      'Activate',
+      'Archive',
+    ]);
+    await user.keyboard('{Escape}');
+
+    // ARCHIVED course menu: Activate only
+    await user.click(screen.getByRole('button', { name: 'More actions for Archived Inorganic Chemistry' }));
+    expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(['Activate']);
+    await user.keyboard('{Escape}');
+  });
+
+  it('11. Admin & Teacher Classes table shows state-based primary visible button (Go Live / End Class / Attendance) and valid ActionMenu items per class state', async () => {
+    const user = userEvent.setup();
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+
+      if (url.endsWith('/api/v1/auth/refresh')) {
+        return jsonResponse({
+          data: {
+            accessToken: 'tch-token',
+            user: {
+              id: 't-1',
+              loginId: 'TCH-01',
+              name: 'Dr. Verma',
+              role: 'TEACHER',
+              status: 'ACTIVE',
+              mustChangePassword: false,
+            },
+          },
+          meta: { requestId: 'req-1' },
+        });
+      }
+
+      if (url.includes('/api/v1/teacher/classes')) {
+        return jsonResponse({
+          data: [
+            {
+              id: 'cls-sched',
+              title: 'Scheduled Live Class',
+              description: null,
+              batchId: 'b1',
+              courseId: 'c1',
+              teacherUserId: 't-1',
+              classType: 'LIVE',
+              status: 'SCHEDULED',
+              isPublished: true,
+              scheduledStart: '2026-11-20T04:30:00.000Z',
+              scheduledEnd: '2026-11-20T06:00:00.000Z',
+              durationMinutes: 90,
+              youtubeVideoId: 'dQw4w9WgXcQ',
+              youtubeUrl: null,
+              conflictOverrideReason: null,
+              batch: { id: 'b1', name: 'JEE A', code: 'JEE-A', type: 'NORMAL', status: 'ACTIVE' },
+              course: { id: 'c1', title: 'Physical Chemistry', status: 'ACTIVE', subject: { id: 's1', name: 'Chemistry' } },
+              teacher: { id: 't-1', name: 'Dr. Verma', loginId: 'TCH-01', subject: null },
+              createdAt: '2026-11-20T00:00:00.000Z',
+              updatedAt: '2026-11-20T00:00:00.000Z',
+            },
+            {
+              id: 'cls-live',
+              title: 'Active Live Class',
+              description: null,
+              batchId: 'b1',
+              courseId: 'c1',
+              teacherUserId: 't-1',
+              classType: 'LIVE',
+              status: 'LIVE',
+              isPublished: true,
+              scheduledStart: '2026-11-20T04:30:00.000Z',
+              scheduledEnd: '2026-11-20T06:00:00.000Z',
+              durationMinutes: 90,
+              youtubeVideoId: 'dQw4w9WgXcQ',
+              youtubeUrl: null,
+              conflictOverrideReason: null,
+              batch: { id: 'b1', name: 'JEE A', code: 'JEE-A', type: 'NORMAL', status: 'ACTIVE' },
+              course: { id: 'c1', title: 'Physical Chemistry', status: 'ACTIVE', subject: { id: 's1', name: 'Chemistry' } },
+              teacher: { id: 't-1', name: 'Dr. Verma', loginId: 'TCH-01', subject: null },
+              createdAt: '2026-11-20T00:00:00.000Z',
+              updatedAt: '2026-11-20T00:00:00.000Z',
+            },
+            {
+              id: 'cls-done',
+              title: 'Completed Live Class',
+              description: null,
+              batchId: 'b1',
+              courseId: 'c1',
+              teacherUserId: 't-1',
+              classType: 'LIVE',
+              status: 'COMPLETED',
+              isPublished: true,
+              scheduledStart: '2026-11-19T04:30:00.000Z',
+              scheduledEnd: '2026-11-19T06:00:00.000Z',
+              durationMinutes: 90,
+              youtubeVideoId: 'dQw4w9WgXcQ',
+              youtubeUrl: null,
+              conflictOverrideReason: null,
+              batch: { id: 'b1', name: 'JEE A', code: 'JEE-A', type: 'NORMAL', status: 'ACTIVE' },
+              course: { id: 'c1', title: 'Physical Chemistry', status: 'ACTIVE', subject: { id: 's1', name: 'Chemistry' } },
+              teacher: { id: 't-1', name: 'Dr. Verma', loginId: 'TCH-01', subject: null },
+              createdAt: '2026-11-19T00:00:00.000Z',
+              updatedAt: '2026-11-19T00:00:00.000Z',
+            },
+          ],
+          meta: {},
+        });
+      }
+
+      return jsonResponse({ data: [], meta: {} });
+    });
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/teacher/schedule']}>
+          <AuthProvider>
+            <AppRoutes />
+          </AuthProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Scheduled Live Class')).toBeInTheDocument();
+    });
+
+    // Primary visible buttons: Go Live (for SCHEDULED), End Class (for LIVE), Attendance (for COMPLETED)
+    expect(screen.getByRole('button', { name: 'Go Live' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'End Class' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Attendance' })).toBeInTheDocument();
+
+    // SCHEDULED class menu: Attendance, View Joins, Move to Draft
+    await user.click(screen.getByRole('button', { name: 'More actions for Scheduled Live Class' }));
+    expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual([
+      'Attendance',
+      'View Joins',
+      'Move to Draft',
+    ]);
+    await user.keyboard('{Escape}');
+
+    // LIVE class menu: Attendance, View Joins, Move to Draft
+    await user.click(screen.getByRole('button', { name: 'More actions for Active Live Class' }));
+    expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual([
+      'Attendance',
+      'View Joins',
+      'Move to Draft',
+    ]);
+    await user.keyboard('{Escape}');
+
+    // COMPLETED class menu: Publish Recording, View Joins, Move to Draft (Attendance is the primary visible button)
+    await user.click(screen.getByRole('button', { name: 'More actions for Completed Live Class' }));
+    expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual([
+      'Publish Recording',
+      'View Joins',
+      'Move to Draft',
+    ]);
+    await user.keyboard('{Escape}');
+  });
+
+  it('12. Staff Assessments table shows state-based primary visible button (Questions vs Results) and valid ActionMenu items per assessment state', async () => {
+    const user = userEvent.setup();
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+
+      if (url.endsWith('/api/v1/auth/refresh')) {
+        return jsonResponse({
+          data: {
+            accessToken: 'tch-token',
+            user: {
+              id: 't-1',
+              loginId: 'TCH-01',
+              name: 'Dr. Verma',
+              role: 'TEACHER',
+              status: 'ACTIVE',
+              mustChangePassword: false,
+            },
+          },
+          meta: { requestId: 'req-1' },
+        });
+      }
+
+      if (url.includes('/api/v1/teacher/assessments')) {
+        return jsonResponse({
+          data: [
+            {
+              id: 'asm-draft',
+              type: 'TEST',
+              status: 'DRAFT',
+              title: 'Draft Unit Test',
+              description: null,
+              topic: null,
+              batchId: 'b1',
+              courseId: 'c1',
+              startAt: '2026-11-20T04:30:00.000Z',
+              durationMinutes: 45,
+              endAt: '2026-11-20T05:15:00.000Z',
+              graceMinutes: 0,
+              negativeMarkingEnabled: true,
+              marksPerCorrect: 4,
+              negativeMarksPerWrong: 1,
+              questionCount: 2,
+              attemptCount: 0,
+              isLocked: false,
+              resultsPublished: false,
+              batch: { id: 'b1', name: 'JEE A', code: 'JEE-A', examTrack: 'JEE' },
+              course: { id: 'c1', title: 'Physical Chemistry' },
+            },
+            {
+              id: 'asm-pub-pending',
+              type: 'SUBJECTIVE',
+              status: 'PUBLISHED',
+              title: 'Published Subjective Test',
+              description: null,
+              topic: null,
+              batchId: 'b1',
+              courseId: 'c1',
+              startAt: '2026-11-20T04:30:00.000Z',
+              durationMinutes: 60,
+              endAt: '2026-11-20T05:30:00.000Z',
+              graceMinutes: 15,
+              negativeMarkingEnabled: false,
+              marksPerCorrect: 5,
+              negativeMarksPerWrong: 0,
+              questionCount: 3,
+              attemptCount: 4,
+              isLocked: true,
+              resultsPublished: false,
+              batch: { id: 'b1', name: 'JEE A', code: 'JEE-A', examTrack: 'JEE' },
+              course: { id: 'c1', title: 'Physical Chemistry' },
+            },
+            {
+              id: 'asm-pub-done',
+              type: 'TEST',
+              status: 'PUBLISHED',
+              title: 'Results Published Test',
+              description: null,
+              topic: null,
+              batchId: 'b1',
+              courseId: 'c1',
+              startAt: '2026-11-18T04:30:00.000Z',
+              durationMinutes: 45,
+              endAt: '2026-11-18T05:15:00.000Z',
+              graceMinutes: 0,
+              negativeMarkingEnabled: true,
+              marksPerCorrect: 4,
+              negativeMarksPerWrong: 1,
+              questionCount: 5,
+              attemptCount: 10,
+              isLocked: true,
+              resultsPublished: true,
+              batch: { id: 'b1', name: 'JEE A', code: 'JEE-A', examTrack: 'JEE' },
+              course: { id: 'c1', title: 'Physical Chemistry' },
+            },
+          ],
+          meta: {},
+        });
+      }
+
+      return jsonResponse({ data: [], meta: {} });
+    });
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/teacher/assessments']}>
+          <AuthProvider>
+            <AppRoutes />
+          </AuthProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Draft Unit Test')).toBeInTheDocument();
+    });
+
+    // DRAFT assessment menu: Publish, Results (Questions is the primary visible button)
+    await user.click(screen.getByRole('button', { name: 'More actions for Draft Unit Test' }));
+    expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual([
+      'Publish',
+      'Results',
+    ]);
+    await user.keyboard('{Escape}');
+
+    // PUBLISHED assessment with resultsPublished=false: Questions, Publish Results (Results is the primary visible button)
+    await user.click(screen.getByRole('button', { name: 'More actions for Published Subjective Test' }));
+    expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual([
+      'Questions',
+      'Publish Results',
+    ]);
+    await user.keyboard('{Escape}');
+
+    // PUBLISHED assessment with resultsPublished=true: Questions only
+    await user.click(screen.getByRole('button', { name: 'More actions for Results Published Test' }));
+    expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(['Questions']);
+    await user.keyboard('{Escape}');
+  });
 });

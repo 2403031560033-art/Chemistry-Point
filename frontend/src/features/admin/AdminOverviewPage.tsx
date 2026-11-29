@@ -180,12 +180,12 @@ export function AdminOverviewPage() {
         </div>
 
         <div className="rounded-2xl border border-brand-border bg-brand-surface p-5 shadow-sm">
-          <p className="text-xs font-semibold text-brand-muted">Study Materials (Private Bucket)</p>
+          <p className="text-xs font-semibold text-brand-muted">Study Materials</p>
           <p className="mt-1 text-2xl font-bold text-brand-brown">
             {materialsQuery.data ?? 0}
           </p>
           <p className="mt-0.5 text-[11px] text-brand-muted">
-            {(materialsQuery.data ?? 0) === 0 ? 'No notes uploaded yet' : 'Authenticated PDF/image notes'}
+            {(materialsQuery.data ?? 0) === 0 ? 'No notes uploaded yet' : 'PDF and image study notes'}
           </p>
           <Link
             to="/admin/classes"
@@ -196,12 +196,12 @@ export function AdminOverviewPage() {
         </div>
 
         <div className="rounded-2xl border border-brand-border bg-brand-surface p-5 shadow-sm">
-          <p className="text-xs font-semibold text-brand-muted">Recorded Lectures (YouTube ID)</p>
+          <p className="text-xs font-semibold text-brand-muted">Recorded Lectures</p>
           <p className="mt-1 text-2xl font-bold text-brand-brown">
             {lecturesQuery.data ?? 0}
           </p>
           <p className="mt-0.5 text-[11px] text-brand-muted">
-            {(lecturesQuery.data ?? 0) === 0 ? 'No recorded lectures yet' : 'Sanitized video lectures'}
+            {(lecturesQuery.data ?? 0) === 0 ? 'No recorded lectures yet' : 'Video lectures'}
           </p>
           <Link
             to="/admin/classes"

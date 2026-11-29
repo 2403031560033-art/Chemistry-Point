@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiRequest } from '../../lib/api/client';
+import { CompactBatchChips } from '../../components/ui/ActionMenu';
 import type { BatchDto, CourseDto, StudentDto } from '../../lib/api/types';
 import { StaffRankerSection } from '../ranker/StaffRankerSection';
 
@@ -199,7 +200,16 @@ export function TeacherStudentsPage() {
                     <td className="py-3 pr-4 font-bold text-brand-text">{s.loginId}</td>
                     <td className="py-3 pr-4 font-semibold text-brand-text">{s.name}</td>
                     <td className="py-3 pr-4 text-xs">
-                      {s.activeBatches.map((b) => `${b.name} (${b.code})`).join(', ') || '—'}
+                      <CompactBatchChips
+                        personName={s.name}
+                        batches={s.activeBatches.map((b) => ({
+                          id: b.batchId,
+                          name: b.name,
+                          code: b.code,
+                          type: b.type,
+                        }))}
+                        emptyLabel="—"
+                      />
                     </td>
                   </tr>
                 ))}

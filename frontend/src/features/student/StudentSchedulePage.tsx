@@ -108,7 +108,7 @@ export function StudentSchedulePage() {
           Class Schedule, Study Material & Recorded Lectures
         </h1>
         <p className="mt-1 text-xs text-brand-muted">
-          Showing published classes, notes and recorded lectures for your active batch enrolments in IST (Asia/Kolkata).
+          Published classes, study notes and recorded lectures for your active batches. All times are in Indian Standard Time.
         </p>
       </div>
 
@@ -213,7 +213,7 @@ export function StudentSchedulePage() {
                         type="button"
                         disabled={joinClassMutation.isPending}
                         onClick={() => joinClassMutation.mutate(c.id)}
-                        className="rounded-xl bg-brand-brown px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-brand-brown-hover"
+                        className="inline-flex min-h-[44px] items-center rounded-xl bg-brand-brown px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-brand-brown-hover"
                       >
                         {joinClassMutation.isPending ? 'Joining…' : 'Join class'}
                       </button>
@@ -229,7 +229,7 @@ export function StudentSchedulePage() {
       {/* Notes & Study Materials */}
       <section className="space-y-3 rounded-2xl border border-brand-border bg-brand-surface p-5 shadow-sm">
         <h2 className="text-base font-bold text-brand-brown">
-          Notes & Study Material (Signed Download)
+          Notes & Study Material
         </h2>
         {materialsQuery.isLoading ? (
           <p className="text-xs text-brand-muted">Loading study materials…</p>
@@ -254,7 +254,7 @@ export function StudentSchedulePage() {
                 <button
                   type="button"
                   onClick={() => void handleDownload(m.id)}
-                  className="rounded-xl bg-brand-blue px-3.5 py-2 text-xs font-bold text-brand-text hover:bg-brand-blue-dark"
+                  className="inline-flex min-h-[44px] items-center rounded-xl bg-brand-blue px-3.5 py-2 text-xs font-bold text-brand-text transition hover:bg-brand-blue-dark"
                 >
                   Download
                 </button>
@@ -294,7 +294,7 @@ export function StudentSchedulePage() {
                       <button
                         type="button"
                         onClick={() => setActiveLectureId(isOpen ? null : l.id)}
-                        className="rounded-xl bg-brand-blue px-3.5 py-2 text-xs font-bold text-brand-text hover:bg-brand-blue-dark"
+                        className="inline-flex min-h-[44px] items-center rounded-xl bg-brand-blue px-3.5 py-2 text-xs font-bold text-brand-text transition hover:bg-brand-blue-dark"
                       >
                         {isOpen ? 'Hide player' : 'Watch recording'}
                       </button>

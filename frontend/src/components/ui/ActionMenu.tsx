@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { BatchType, UserStatus } from '../../lib/api/types';
+import type {
+  AssessmentStatus,
+  AssessmentType,
+  BatchStatus,
+  BatchType,
+  ClassStatus,
+  ClassType,
+  CourseStatus,
+  UserStatus,
+} from '../../lib/api/types';
 
 export interface ActionMenuItem {
   key: string;
@@ -84,6 +93,240 @@ export function buildAccountActionMenuItems(opts: {
         variant: 'danger',
         dividerBefore: true,
         onSelect: opts.onDeletePermanently,
+      });
+    }
+  }
+
+  return items;
+}
+
+/**
+ * Helper that builds the ordered row action menu items for Batches:
+ * Order: Edit -> Complete (when not COMPLETED and not ARCHIVED) -> Deactivate (when ACTIVE) or Activate (when not ACTIVE) -> (divider) -> Archive (danger, when not ARCHIVED).
+ */
+export function buildBatchActionMenuItems(opts: {
+  status: BatchStatus;
+  onEdit: () => void;
+  onComplete: () => void;
+  onActivate: () => void;
+  onDeactivate: () => void;
+  onArchive: () => void;
+}): ActionMenuItem[] {
+  const items: ActionMenuItem[] = [
+    {
+      key: 'edit',
+      label: 'Edit',
+      onSelect: opts.onEdit,
+    },
+  ];
+
+  if (opts.status !== 'COMPLETED' && opts.status !== 'ARCHIVED') {
+    items.push({
+      key: 'complete',
+      label: 'Complete',
+      onSelect: opts.onComplete,
+    });
+  }
+
+  if (opts.status === 'ACTIVE') {
+    items.push({
+      key: 'deactivate',
+      label: 'Deactivate',
+      onSelect: opts.onDeactivate,
+    });
+  } else {
+    items.push({
+      key: 'activate',
+      label: 'Activate',
+      onSelect: opts.onActivate,
+    });
+  }
+
+  if (opts.status !== 'ARCHIVED') {
+    items.push({
+      key: 'archive',
+      label: 'Archive',
+      variant: 'danger',
+      dividerBefore: true,
+      onSelect: opts.onArchive,
+    });
+  }
+
+  return items;
+}
+
+/**
+ * Helper that builds the ordered row action menu items for Courses (where "Edit" is the visible primary button):
+ * Order: Complete (when not COMPLETED and not ARCHIVED) -> Deactivate (when ACTIVE) or Activate (when not ACTIVE) -> (divider) -> Archive (danger, when not ARCHIVED).
+ */
+export function buildCourseActionMenuItems(opts: {
+  status: CourseStatus;
+  onComplete: () => void;
+  onActivate: () => void;
+  onDeactivate: () => void;
+  onArchive: () => void;
+}): ActionMenuItem[] {
+  const items: ActionMenuItem[] = [];
+
+  if (opts.status !== 'COMPLETED' && opts.status !== 'ARCHIVED') {
+    items.push({
+      key: 'complete',
+      label: 'Complete',
+      onSelect: opts.onComplete,
+    });
+  }
+
+  if (opts.status === 'ACTIVE') {
+    items.push({
+      key: 'deactivate',
+      label: 'Deactivate',
+      onSelect: opts.onDeactivate,
+    });
+  } else {
+    items.push({
+      key: 'activate',
+      label: 'Activate',
+      onSelect: opts.onActivate,
+    });
+  }
+
+  if (opts.status !== 'ARCHIVED') {
+    items.push({
+      key: 'archive',
+      label: 'Archive',
+      variant: 'danger',
+      dividerBefore: items.length > 0,
+      onSelect: opts.onArchive,
+    });
+  }
+
+  return items;
+}
+
+/**
+ * Helper that builds the ordered row action menu items for Admin/Teacher Classes:
+ * - Visible primary action is state-driven:
+ *   - SCHEDULED and published (LIVE): "Go Live" (or "Mark Completed" for OFFLINE)
+ *   - SCHEDULED and draft (!isPublished): "Publish" / "Publish to Students"
+ *   - LIVE: "End Class"
+ *   - COMPLETED: "Attendance"
+ * - Everything else that is valid for the class state goes in the ActionMenu so "Attendance" is always reachable in every state where it is allowed today.
+ */
+export function buildClassActionMenuItems(opts: {
+  classType: ClassType;
+  status: ClassStatus;
+  isPublished: boolean;
+  publishLabel?: string;
+  unpublishLabel?: string;
+  onGoLive?: () => void;
+  onMarkCompleted?: () => void;
+  onPublishRecording?: () => void;
+  onAttendance: () => void;
+  onViewJoins?: () => void;
+  onTogglePublish: () => void;
+}): ActionMenuItem[] {
+  const items: ActionMenuItem[] = [];
+  const pubLabel = opts.publishLabel ?? 'Publish';
+  const unpubLabel = opts.unpublishLabel ?? 'Unpublish';
+
+  // When SCHEDULED and draft (!isPublished), "Publish" is the primary visible button,
+  // so Go Live / Mark Completed moves into the menu.
+  if (opts.status === 'SCHEDULED' && !opts.isPublished) {
+    if (opts.classType === 'LIVE' && opts.onGoLive) {
+      items.push({
+        key: 'go-live',
+        label: 'Go Live',
+        onSelect: opts.onGoLive,
+      });
+    } else if (opts.classType === 'OFFLINE' && opts.onMarkCompleted) {
+      items.push({
+        key: 'mark-completed',
+        label: 'Mark Completed',
+        onSelect: opts.onMarkCompleted,
+      });
+    }
+  }
+
+  // Keep "Attendance" reachable in every state where it is allowed today
+  // (when status === 'COMPLETED', "Attendance" is already the primary visible button on the row).
+  if (opts.status !== 'COMPLETED') {
+    items.push({
+      key: 'attendance',
+      label: 'Attendance',
+      onSelect: opts.onAttendance,
+    });
+  }
+
+  if (opts.classType === 'LIVE' && opts.status === 'COMPLETED' && opts.onPublishRecording) {
+    items.push({
+      key: 'publish-recording',
+      label: 'Publish Recording',
+      onSelect: opts.onPublishRecording,
+    });
+  }
+
+  if (opts.classType === 'LIVE' && opts.onViewJoins) {
+    items.push({
+      key: 'view-joins',
+      label: 'View Joins',
+      onSelect: opts.onViewJoins,
+    });
+  }
+
+  // When SCHEDULED and draft, "Publish" is already the primary visible button on the row.
+  if (!(opts.status === 'SCHEDULED' && !opts.isPublished)) {
+    items.push({
+      key: 'toggle-publish',
+      label: opts.isPublished ? unpubLabel : pubLabel,
+      onSelect: opts.onTogglePublish,
+    });
+  }
+
+  return items;
+}
+
+/**
+ * Helper that builds the ordered row action menu items for Staff Assessments (Admin & Teacher Tests & Quizzes):
+ * - Visible primary action is state-driven:
+ *   - DRAFT: "Questions"
+ *   - PUBLISHED / CLOSED: "Results"
+ * - ActionMenu lists the remaining valid actions for the row's state:
+ *   - When DRAFT: "Publish" and "Results"
+ *   - When PUBLISHED / CLOSED: "Questions", and (if TEST/SUBJECTIVE and !resultsPublished) "Publish Results".
+ */
+export function buildAssessmentActionMenuItems(opts: {
+  type: AssessmentType;
+  status: AssessmentStatus;
+  resultsPublished: boolean;
+  onQuestions: () => void;
+  onResults: () => void;
+  onPublish: () => void;
+  onPublishResults: () => void;
+}): ActionMenuItem[] {
+  const items: ActionMenuItem[] = [];
+
+  if (opts.status === 'DRAFT') {
+    items.push({
+      key: 'publish',
+      label: 'Publish',
+      onSelect: opts.onPublish,
+    });
+    items.push({
+      key: 'results',
+      label: 'Results',
+      onSelect: opts.onResults,
+    });
+  } else {
+    items.push({
+      key: 'questions',
+      label: 'Questions',
+      onSelect: opts.onQuestions,
+    });
+    if ((opts.type === 'TEST' || opts.type === 'SUBJECTIVE') && !opts.resultsPublished) {
+      items.push({
+        key: 'publish-results',
+        label: 'Publish Results',
+        onSelect: opts.onPublishResults,
       });
     }
   }
@@ -318,25 +561,30 @@ export function ActionMenu({ personName, items }: ActionMenuProps) {
 export interface CompactBatchItem {
   id: string;
   name: string;
-  code: string;
+  code?: string;
   type?: BatchType;
 }
 
 /**
- * Compact batch chip display for Students ("Active batches") and Teachers ("Assigned batches"):
- * - Shows the first batch as a single truncated chip with ellipsis, full name in `title` tooltip and `aria-label`.
+ * Compact chip display for Batches ("Active batches", "Assigned batches", "Linked batches"),
+ * Courses, and Teachers:
+ * - Shows the first item as a single truncated chip with ellipsis, full name in `title` tooltip and `aria-label`.
  * - Marks `RANKER` batches with the dark `bg-brand-brown text-brand-surface` style + a `RANKER` badge.
- * - Shows remaining batches as a single `+N` button chip (`min-h-[44px]` touch target area via inline-flex).
+ * - Shows remaining items as a single `+N` button chip (`min-h-[44px]` touch target area via inline-flex).
  * - Clicking `+N` opens a portal popover (`role="menu"` with `role="menuitem"`, `aria-haspopup="menu"`, `aria-expanded`, flip-up near bottom, Escape/outside-click close with focus return, ArrowUp/ArrowDown navigation).
  */
 export function CompactBatchChips({
   personName,
   batches,
   emptyLabel,
+  itemNoun = 'batches',
+  popoverHeading = 'Batches',
 }: {
   personName: string;
   batches: CompactBatchItem[];
   emptyLabel: string;
+  itemNoun?: string;
+  popoverHeading?: string;
 }) {
   const popoverId = useId();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -425,7 +673,8 @@ export function CompactBatchChips({
 
   const first = batches[0]!;
   const extraCount = batches.length - 1;
-  const firstFullLabel = `${first.name} (${first.code})${first.type === 'RANKER' ? ' • RANKER' : ''}`;
+  const firstBaseText = first.code ? `${first.name} (${first.code})` : first.name;
+  const firstFullLabel = `${firstBaseText}${first.type === 'RANKER' ? ' • RANKER' : ''}`;
 
   return (
     <div className="inline-flex max-w-full items-center gap-1.5">
@@ -438,9 +687,7 @@ export function CompactBatchChips({
             : 'bg-brand-blue-pale text-brand-text'
         }`}
       >
-        <span className="truncate">
-          {first.name} ({first.code})
-        </span>
+        <span className="truncate">{firstBaseText}</span>
         {first.type === 'RANKER' ? (
           <span className="shrink-0 rounded bg-brand-surface/20 px-1 py-0.2 text-[10px] font-bold uppercase tracking-wide">
             Ranker
@@ -453,7 +700,7 @@ export function CompactBatchChips({
           <button
             ref={triggerRef}
             type="button"
-            aria-label={`+${extraCount} more batches for ${personName}`}
+            aria-label={`+${extraCount} more ${itemNoun} for ${personName}`}
             aria-haspopup="menu"
             aria-expanded={isOpen}
             aria-controls={isOpen ? popoverId : undefined}
@@ -490,7 +737,7 @@ export function CompactBatchChips({
                   ref={popoverRef}
                   id={popoverId}
                   role="menu"
-                  aria-label={`All batches for ${personName}`}
+                  aria-label={`All ${itemNoun} for ${personName}`}
                   data-flipped={coords.flipUp ? 'true' : 'false'}
                   style={{
                     position: 'fixed',
@@ -522,7 +769,7 @@ export function CompactBatchChips({
                   className="z-50 rounded-2xl border border-brand-border bg-brand-surface p-2 shadow-lg"
                 >
                   <div className="px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-brand-muted">
-                    Batches ({batches.length})
+                    {popoverHeading} ({batches.length})
                   </div>
                   {batches.map((b, idx) => (
                     <button
@@ -545,7 +792,7 @@ export function CompactBatchChips({
                       className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs font-semibold text-brand-text transition hover:bg-brand-beige focus:bg-brand-beige focus:outline-none"
                     >
                       <span className="truncate">
-                        {b.name} ({b.code})
+                        {b.code ? `${b.name} (${b.code})` : b.name}
                       </span>
                       {b.type === 'RANKER' ? (
                         <span className="shrink-0 rounded-full bg-brand-brown px-2 py-0.5 text-[10px] font-bold uppercase text-brand-surface">

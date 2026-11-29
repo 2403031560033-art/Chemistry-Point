@@ -101,19 +101,19 @@ export function StudentHomePage() {
         <div className="mt-3 flex flex-wrap gap-2">
           <Link
             to="/student/assessments"
-            className="rounded-xl bg-brand-brown px-4 py-2 text-xs font-bold text-white hover:bg-brand-brown-hover"
+            className="inline-flex min-h-[44px] items-center rounded-xl bg-brand-brown px-4 py-2 text-xs font-bold text-white transition hover:bg-brand-brown-hover"
           >
             Tests & Quizzes
           </Link>
           <Link
             to="/student/schedule"
-            className="rounded-xl border border-brand-border bg-white px-4 py-2 text-xs font-bold text-brand-brown hover:bg-brand-beige"
+            className="inline-flex min-h-[44px] items-center rounded-xl border border-brand-border bg-white px-4 py-2 text-xs font-bold text-brand-brown transition hover:bg-brand-beige"
           >
             Schedule, Notes & Attendance
           </Link>
           <Link
             to="/student/fees"
-            className="rounded-xl border border-brand-border bg-white px-4 py-2 text-xs font-bold text-brand-brown hover:bg-brand-beige"
+            className="inline-flex min-h-[44px] items-center rounded-xl border border-brand-border bg-white px-4 py-2 text-xs font-bold text-brand-brown transition hover:bg-brand-beige"
           >
             Fees & Receipts
           </Link>

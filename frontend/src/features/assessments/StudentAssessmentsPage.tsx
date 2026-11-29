@@ -375,7 +375,7 @@ export function StudentAssessmentsPage() {
           <button
             type="button"
             onClick={() => setActiveAttempt(null)}
-            className="rounded-xl border border-brand-border bg-white px-4 py-2.5 text-xs font-semibold"
+            className="inline-flex min-h-[44px] items-center rounded-xl border border-brand-border bg-white px-4 py-2.5 text-xs font-semibold"
           >
             Back to list
           </button>
@@ -383,7 +383,7 @@ export function StudentAssessmentsPage() {
             type="button"
             disabled={submitMutation.isPending}
             onClick={() => submitMutation.mutate(activeAttempt.attempt.id)}
-            className="rounded-xl bg-brand-brown px-5 py-2.5 text-xs font-bold text-white hover:bg-brand-brown-hover"
+            className="inline-flex min-h-[44px] items-center rounded-xl bg-brand-brown px-5 py-2.5 text-xs font-bold text-white hover:bg-brand-brown-hover"
           >
             {submitMutation.isPending ? 'Submitting…' : 'Submit Assessment'}
           </button>
@@ -474,7 +474,7 @@ export function StudentAssessmentsPage() {
                         <button
                           type="button"
                           onClick={() => void handleViewSubjectiveResult(a.myLatestAttempt!.id)}
-                          className="rounded-lg border border-brand-brown bg-white px-2.5 py-1 text-[11px] font-bold text-brand-brown hover:bg-brand-beige"
+                          className="inline-flex min-h-[44px] items-center rounded-xl border border-brand-brown bg-white px-3.5 py-2 text-xs font-bold text-brand-brown hover:bg-brand-beige"
                         >
                           View Per-Question Marks & Comments
                         </button>
@@ -495,7 +495,7 @@ export function StudentAssessmentsPage() {
                       type="button"
                       disabled={startMutation.isPending}
                       onClick={() => startMutation.mutate(a.id)}
-                      className="rounded-xl bg-brand-brown px-4 py-2 text-xs font-bold text-white hover:bg-brand-brown-hover"
+                      className="inline-flex min-h-[44px] items-center rounded-xl bg-brand-brown px-4 py-2 text-xs font-bold text-white transition hover:bg-brand-brown-hover"
                     >
                       {a.resultStatus === 'IN_PROGRESS'
                         ? 'Resume Attempt'

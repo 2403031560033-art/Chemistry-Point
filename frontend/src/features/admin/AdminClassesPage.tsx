@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '../../lib/api/client';
+import { ActionMenu, buildClassActionMenuItems } from '../../components/ui/ActionMenu';
 import {
   ApiClientError,
   type BatchDto,
@@ -317,7 +318,7 @@ export function AdminClassesPage() {
     } catch (err) {
       setBanner({
         kind: 'error',
-        text: err instanceof ApiClientError ? err.message : 'Failed to generate signed download link.',
+        text: err instanceof ApiClientError ? err.message : 'Failed to open download link.',
       });
     }
   };
@@ -330,7 +331,7 @@ export function AdminClassesPage() {
             Classes, Notes & Recorded Lectures
           </h1>
           <p className="mt-1 text-sm text-brand-muted">
-            Schedule LIVE (YouTube unlisted) or OFFLINE classes in IST (Asia/Kolkata), manage private Supabase study materials, and publish recorded lecture links.
+            Schedule live or offline classes, upload study notes and add recorded lectures. All times are in Indian Standard Time.
           </p>
         </div>
 
@@ -374,7 +375,7 @@ export function AdminClassesPage() {
 
       {/* Filter & Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-border bg-brand-surface p-4">
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Phase 3 Sections">
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Classes and materials sections">
           <button
             type="button"
             role="tab"
@@ -511,24 +512,51 @@ export function AdminClassesPage() {
                       <p className="mt-1 font-semibold text-brand-muted">{c.status}</p>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <div className="flex flex-wrap justify-end gap-1.5">
-                        {c.classType === 'LIVE' && c.status === 'SCHEDULED' ? (
+                      <div className="inline-flex items-center justify-end gap-2">
+                        {c.status === 'SCHEDULED' && c.isPublished ? (
+                          c.classType === 'LIVE' ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateClassStatusMutation.mutate({ id: c.id, status: 'LIVE' })
+                              }
+                              className="inline-flex min-h-[44px] items-center rounded-xl bg-brand-brown px-3.5 py-2 text-xs font-bold text-white transition hover:bg-brand-brown-hover"
+                            >
+                              Go Live
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateClassStatusMutation.mutate({
+                                  id: c.id,
+                                  status: 'COMPLETED',
+                                })
+                              }
+                              className="inline-flex min-h-[44px] items-center rounded-xl border border-brand-border bg-white px-3.5 py-2 text-xs font-semibold text-brand-text transition hover:bg-brand-beige"
+                            >
+                              Mark Completed
+                            </button>
+                          )
+                        ) : c.status === 'SCHEDULED' && !c.isPublished ? (
                           <button
                             type="button"
                             onClick={() =>
-                              updateClassStatusMutation.mutate({ id: c.id, status: 'LIVE' })
+                              toggleClassPublishMutation.mutate({
+                                id: c.id,
+                                isPublished: true,
+                              })
                             }
-                            className="rounded-lg bg-brand-brown px-2.5 py-1 text-xs font-bold text-white hover:bg-brand-brown-hover"
+                            className="inline-flex min-h-[44px] items-center rounded-xl bg-brand-brown px-3.5 py-2 text-xs font-bold text-white transition hover:bg-brand-brown-hover"
                           >
-                            Go Live
+                            Publish
                           </button>
-                        ) : null}
-                        {c.status === 'LIVE' ? (
+                        ) : c.status === 'LIVE' ? (
                           <button
                             type="button"
                             onClick={() => {
                               const reason = window.prompt(
-                                'Enter reason for ending this LIVE class (audit-logged per D-16):',
+                                'Enter reason for ending this live class:',
                               );
                               if (reason && reason.trim()) {
                                 updateClassStatusMutation.mutate({
@@ -538,53 +566,38 @@ export function AdminClassesPage() {
                                 });
                               }
                             }}
-                            className="rounded-lg bg-brand-blue px-2.5 py-1 text-xs font-bold text-brand-text hover:bg-brand-blue-dark"
+                            className="inline-flex min-h-[44px] items-center rounded-xl bg-brand-blue px-3.5 py-2 text-xs font-bold text-brand-text transition hover:bg-brand-blue-dark"
                           >
                             End Class
                           </button>
-                        ) : null}
-                        {c.classType === 'OFFLINE' && c.status === 'SCHEDULED' ? (
+                        ) : (
                           <button
                             type="button"
-                            onClick={() =>
-                              updateClassStatusMutation.mutate({
+                            onClick={() => setAttendanceClassId(c.id)}
+                            className="inline-flex min-h-[44px] items-center rounded-xl bg-brand-blue-pale px-3.5 py-2 text-xs font-bold text-brand-text transition hover:bg-brand-blue"
+                          >
+                            Attendance
+                          </button>
+                        )}
+                        <ActionMenu
+                          personName={c.title}
+                          items={buildClassActionMenuItems({
+                            classType: c.classType,
+                            status: c.status,
+                            isPublished: c.isPublished,
+                            onGoLive: () =>
+                              updateClassStatusMutation.mutate({ id: c.id, status: 'LIVE' }),
+                            onMarkCompleted: () =>
+                              updateClassStatusMutation.mutate({ id: c.id, status: 'COMPLETED' }),
+                            onPublishRecording: () => publishRecordingMutation.mutate(c.id),
+                            onAttendance: () => setAttendanceClassId(c.id),
+                            onTogglePublish: () =>
+                              toggleClassPublishMutation.mutate({
                                 id: c.id,
-                                status: 'COMPLETED',
-                              })
-                            }
-                            className="rounded-lg border border-brand-border bg-white px-2.5 py-1 text-xs font-semibold text-brand-text hover:bg-brand-beige"
-                          >
-                            Mark Completed
-                          </button>
-                        ) : null}
-                        {c.classType === 'LIVE' && c.status === 'COMPLETED' ? (
-                          <button
-                            type="button"
-                            onClick={() => publishRecordingMutation.mutate(c.id)}
-                            className="rounded-lg bg-brand-blue px-2.5 py-1 text-xs font-bold text-brand-text hover:bg-brand-blue-dark"
-                          >
-                            Publish Recording
-                          </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          onClick={() => setAttendanceClassId(c.id)}
-                          className="rounded-lg bg-brand-blue-pale px-2.5 py-1 text-xs font-bold text-brand-text hover:bg-brand-blue"
-                        >
-                          Attendance
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            toggleClassPublishMutation.mutate({
-                              id: c.id,
-                              isPublished: !c.isPublished,
-                            })
-                          }
-                          className="rounded-lg border border-brand-border bg-white px-2.5 py-1 text-xs font-semibold text-brand-text hover:bg-brand-beige"
-                        >
-                          {c.isPublished ? 'Unpublish' : 'Publish'}
-                        </button>
+                                isPublished: !c.isPublished,
+                              }),
+                          })}
+                        />
                       </div>
                     </td>
                   </tr>
@@ -655,9 +668,9 @@ export function AdminClassesPage() {
                       <button
                         type="button"
                         onClick={() => void handleDownloadMaterial(m.id)}
-                        className="rounded-lg bg-brand-blue px-3 py-1.5 text-xs font-bold text-brand-text hover:bg-brand-blue-dark"
+                        className="inline-flex min-h-[44px] items-center rounded-xl bg-brand-blue px-3.5 py-2 text-xs font-bold text-brand-text transition hover:bg-brand-blue-dark"
                       >
-                        Signed Download (5m)
+                        Download
                       </button>
                     </td>
                   </tr>
@@ -827,7 +840,7 @@ export function AdminClassesPage() {
               </div>
               <div>
                 <label htmlFor="cls-type" className="block text-xs font-bold text-brand-text">
-                  Class Type (D-17)
+                  Class Type
                 </label>
                 <select
                   id="cls-type"
@@ -835,8 +848,8 @@ export function AdminClassesPage() {
                   onChange={(e) => setClsType(e.target.value as ClassType)}
                   className="mt-1 w-full rounded-xl border border-brand-border bg-white px-3 py-2 text-sm"
                 >
-                  <option value="LIVE">LIVE (YouTube Unlisted)</option>
-                  <option value="OFFLINE">OFFLINE (Physical Classroom)</option>
+                  <option value="LIVE">Live Online Class</option>
+                  <option value="OFFLINE">Offline Classroom</option>
                 </select>
               </div>
             </div>
@@ -887,7 +900,7 @@ export function AdminClassesPage() {
             {clsType === 'LIVE' ? (
               <div>
                 <label htmlFor="cls-yt" className="block text-xs font-bold text-brand-text">
-                  YouTube Unlisted Link or 11-char Video ID (D-12)
+                  YouTube Unlisted Link or 11-char Video ID
                 </label>
                 <input
                   id="cls-yt"
@@ -916,13 +929,13 @@ export function AdminClassesPage() {
                   checked={clsOverrideConflicts}
                   onChange={(e) => setClsOverrideConflicts(e.target.checked)}
                 />
-                Admin Conflict Override (D-38 — requires audit reason)
+                Override schedule conflict (requires reason)
               </label>
 
               {clsOverrideConflicts ? (
                 <div>
                   <label htmlFor="cls-override-reason" className="block text-xs font-bold text-brand-text">
-                    Conflict Override Reason (Required & Audit-logged)
+                    Conflict Override Reason (Required)
                   </label>
                   <input
                     id="cls-override-reason"
@@ -971,7 +984,7 @@ export function AdminClassesPage() {
             className="w-full max-w-lg space-y-4 rounded-2xl bg-brand-surface p-6 shadow-xl"
           >
             <h2 className="text-lg font-bold text-brand-brown">
-              Upload Notes / Study Material (Private Supabase Storage)
+              Upload Notes / Study Material
             </h2>
 
             <div>
@@ -1091,7 +1104,7 @@ export function AdminClassesPage() {
             className="w-full max-w-lg space-y-4 rounded-2xl bg-brand-surface p-6 shadow-xl"
           >
             <h2 className="text-lg font-bold text-brand-brown">
-              Add Recorded Lecture (YouTube Unlisted, D-12)
+              Add Recorded Lecture
             </h2>
 
             <div className="grid gap-3 sm:grid-cols-2">
