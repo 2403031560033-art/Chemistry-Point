@@ -58,6 +58,14 @@ export function StudentHomePage() {
   const tomorrowClasses = tomorrowQuery.data ?? [];
   const feeWarnings = feesQuery.data?.activeWarnings ?? [];
   const feedbackForms = feedbackFormsQuery.data ?? [];
+  const isRankerStudent = (batchesQuery.data ?? []).some((b) => b.type === 'RANKER');
+
+  const welcomeTiles = [
+    { label: 'Tests & Quizzes', to: '/student/assessments' },
+    { label: 'Schedule & Notes', to: '/student/schedule' },
+    { label: 'Fees & Receipts', to: '/student/fees' },
+    ...(isRankerStudent ? [{ label: 'Planner', to: '/student/planner' }] : []),
+  ];
 
   return (
     <div className="space-y-5">
@@ -66,13 +74,13 @@ export function StudentHomePage() {
           aria-label="Fee reminder warnings"
           className="space-y-2 rounded-2xl border border-brand-warning/40 bg-brand-warning/15 p-4 shadow-sm"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-col items-start justify-between gap-1 sm:flex-row sm:items-center">
             <p className="text-xs font-bold uppercase tracking-wide text-brand-brown">
               Fee Reminder
             </p>
             <Link
               to="/student/fees"
-              className="text-xs font-bold text-brand-brown underline hover:text-brand-brown-hover"
+              className="inline-flex min-h-[44px] items-center text-xs font-bold text-brand-brown underline hover:text-brand-brown-hover"
             >
               View Fees &amp; Receipts →
             </Link>
@@ -93,41 +101,40 @@ export function StudentHomePage() {
         </section>
       ) : null}
 
-      <section className="rounded-2xl bg-brand-blue-pale p-6">
-        <h1 className="text-2xl font-bold text-brand-brown">Welcome to your learning space</h1>
+      <section className="rounded-2xl bg-brand-blue-pale p-5 sm:p-6">
+        <h1 className="text-xl font-bold text-brand-brown sm:text-2xl">
+          Welcome to your learning space
+        </h1>
         <p className="mt-1 text-sm text-brand-muted">
           Your classes, resources and study plan in one place.
         </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Link
-            to="/student/assessments"
-            className="inline-flex min-h-[44px] items-center rounded-xl bg-brand-brown px-4 py-2 text-xs font-bold text-white transition hover:bg-brand-brown-hover"
-          >
-            Tests & Quizzes
-          </Link>
-          <Link
-            to="/student/schedule"
-            className="inline-flex min-h-[44px] items-center rounded-xl border border-brand-border bg-white px-4 py-2 text-xs font-bold text-brand-brown transition hover:bg-brand-beige"
-          >
-            Schedule, Notes & Attendance
-          </Link>
-          <Link
-            to="/student/fees"
-            className="inline-flex min-h-[44px] items-center rounded-xl border border-brand-border bg-white px-4 py-2 text-xs font-bold text-brand-brown transition hover:bg-brand-beige"
-          >
-            Fees & Receipts
-          </Link>
+        <div
+          data-testid="welcome-quick-tiles"
+          className="mt-4 grid grid-cols-2 gap-2.5"
+        >
+          {welcomeTiles.map((tile) => (
+            <Link
+              key={tile.to}
+              to={tile.to}
+              className="flex min-h-[56px] w-full items-center justify-center rounded-xl border border-brand-border bg-white px-3 py-2.5 text-center text-xs font-bold text-brand-brown shadow-sm transition hover:bg-brand-beige focus:outline-none focus:ring-2 focus:ring-brand-brown/40 sm:text-sm"
+            >
+              {tile.label}
+            </Link>
+          ))}
         </div>
       </section>
 
       <section className="rounded-2xl border border-brand-border bg-brand-surface p-5 shadow-sm">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col items-start justify-between gap-1.5 sm:flex-row sm:items-center">
           <div>
             <h2 className="text-base font-bold text-brand-text">Tomorrow&apos;s class</h2>
             <p className="text-xs text-brand-muted">Next scheduled session (IST)</p>
           </div>
-          <Link to="/student/schedule" className="text-xs font-bold text-brand-brown underline">
-            View schedule & notes
+          <Link
+            to="/student/schedule"
+            className="inline-flex min-h-[44px] items-center text-xs font-bold text-brand-brown underline"
+          >
+            View schedule &amp; notes
           </Link>
         </div>
 
@@ -147,16 +154,18 @@ export function StudentHomePage() {
                 key={c.id}
                 className="rounded-xl border border-brand-border bg-brand-blue-pale/70 p-3.5 text-xs"
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-bold text-brand-brown">{c.title}</span>
-                  <span className="rounded-full bg-white px-2.5 py-0.5 font-bold text-brand-text">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="min-w-0 truncate text-sm font-bold text-brand-brown">
+                    {c.title}
+                  </span>
+                  <span className="shrink-0 rounded-full bg-white px-2.5 py-0.5 font-bold text-brand-text">
                     {c.classType}
                   </span>
                 </div>
                 <p className="mt-1 font-semibold text-brand-text">
                   {formatIstSchedule(c.scheduledStart)} ({c.durationMinutes} min)
                 </p>
-                <p className="mt-0.5 text-brand-muted">
+                <p className="mt-0.5 break-words text-brand-muted">
                   {c.batch.name} ({c.batch.code}) • {c.course.title} • {c.teacher.name}
                 </p>
               </div>
@@ -166,9 +175,12 @@ export function StudentHomePage() {
       </section>
 
       <section className="rounded-2xl border border-brand-border bg-brand-surface p-5 shadow-sm">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-brand-text">Your batches & courses</h2>
-          <Link to="/student/courses" className="text-xs font-bold text-brand-brown underline">
+        <div className="flex flex-col items-start justify-between gap-1.5 sm:flex-row sm:items-center">
+          <h2 className="text-base font-bold text-brand-text">Your batches &amp; courses</h2>
+          <Link
+            to="/student/courses"
+            className="inline-flex min-h-[44px] items-center text-xs font-bold text-brand-brown underline"
+          >
             View details
           </Link>
         </div>
@@ -184,7 +196,7 @@ export function StudentHomePage() {
               {batchesQuery.data.map((b) => (
                 <span
                   key={b.id}
-                  className={`rounded-full px-3 py-1 font-bold ${
+                  className={`max-w-full truncate rounded-full px-3 py-1 font-bold ${
                     b.type === 'RANKER'
                       ? 'bg-brand-brown text-brand-surface'
                       : 'bg-brand-blue-pale text-brand-text'
@@ -194,7 +206,7 @@ export function StudentHomePage() {
                 </span>
               ))}
             </div>
-            <p className="text-brand-muted">
+            <p className="break-words text-brand-muted">
               <strong>Enrolled courses:</strong>{' '}
               {(coursesQuery.data ?? []).map((c) => c.title).join(', ') || 'None linked yet'}
             </p>
@@ -205,7 +217,7 @@ export function StudentHomePage() {
       {feedbackForms.length > 0 ? (
         <section
           aria-label="Feedback Forms"
-          className="rounded-2xl border border-brand-border bg-brand-surface p-5 shadow-sm space-y-3"
+          className="space-y-3 rounded-2xl border border-brand-border bg-brand-surface p-5 shadow-sm"
         >
           <div>
             <h2 className="text-base font-bold text-brand-text">Feedback Forms</h2>
@@ -217,19 +229,19 @@ export function StudentHomePage() {
             {feedbackForms.map((f) => (
               <li
                 key={f.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-border bg-brand-beige/40 px-3.5 py-2.5"
+                className="flex flex-col items-start justify-between gap-2.5 rounded-xl border border-brand-border bg-brand-beige/40 px-3.5 py-3 sm:flex-row sm:items-center"
               >
-                <div>
-                  <span className="font-bold text-brand-brown">{f.title}</span>
+                <div className="min-w-0">
+                  <span className="break-words font-bold text-brand-brown">{f.title}</span>
                   {f.description ? (
-                    <p className="mt-0.5 text-brand-muted">{f.description}</p>
+                    <p className="mt-0.5 break-words text-brand-muted">{f.description}</p>
                   ) : null}
                 </div>
                 <a
                   href={f.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="rounded-xl bg-brand-brown px-3 py-1.5 font-bold text-brand-surface hover:bg-brand-brown-hover"
+                  className="inline-flex min-h-[44px] shrink-0 items-center rounded-xl bg-brand-brown px-3.5 py-2 font-bold text-brand-surface transition hover:bg-brand-brown-hover"
                 >
                   Open feedback form ↗
                 </a>

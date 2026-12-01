@@ -2,6 +2,7 @@
   "name": "Chemistry Point",
   "short_name": "Chemistry Point",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "theme_color": "#3B241B",
   "background_color": "#F2E8DA",

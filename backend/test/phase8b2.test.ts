@@ -11,7 +11,10 @@ import {
   resolvePgBin,
   restoreCompressedBackup,
 } from '../scripts/backup-db.js';
-import { runDemoSeed } from '../src/scripts/seed-demo.js';
+import { createApp } from '../src/app.js';
+import { loadEnv } from '../src/config/env.js';
+import { createLogger } from '../src/lib/logger.js';
+import { resolveSeedDemoPassword, runDemoSeed } from '../src/scripts/seed-demo.js';
 import { createTestHarness, seedUser, type TestHarness } from './helpers.js';
 
 describe('Phase 8B-2 — Backups, Restore Verification, Retention Policy & Demo Seed Guardrails', () => {
@@ -361,5 +364,232 @@ describe('Phase 8B-2 — Backups, Restore Verification, Retention Policy & Demo 
       runDemoSeed({ nodeEnv: 'development', prisma: h.prisma }),
     ).rejects.toThrow(/DEMO_SEED_REFUSED_NON_EMPTY_DB/);
     expect(await h.prisma.user.count()).toBe(6);
+  });
+
+  it('3. Staging allows seed:demo on an empty database only (even with NODE_ENV=production) and refuses when users already exist', async () => {
+    const seeded = await runDemoSeed({
+      nodeEnv: 'production',
+      appEnv: 'staging',
+      prisma: h.prisma,
+    });
+    expect(seeded.adminLoginId).toBe('DEMO-ADMIN');
+    expect(seeded.managerLoginId).toBe('DEMO-MGR-01');
+    expect(seeded.teacherLoginIds).toEqual(['DEMO-TCH-101', 'DEMO-TCH-102']);
+    expect(seeded.studentLoginIds).toEqual(['DEMO-STU-1001', 'DEMO-STU-1002']);
+    expect(await h.prisma.user.count()).toBe(6);
+
+    await expect(
+      runDemoSeed({ nodeEnv: 'production', appEnv: 'staging', prisma: h.prisma }),
+    ).rejects.toThrow(/DEMO_SEED_REFUSED_NON_EMPTY_DB/);
+    expect(await h.prisma.user.count()).toBe(6);
+  });
+
+  it('4. Production refuses seed:demo (APP_ENV=production) even on an empty database', async () => {
+    expect(await h.prisma.user.count()).toBe(0);
+    await expect(
+      runDemoSeed({ nodeEnv: 'production', appEnv: 'production', prisma: h.prisma }),
+    ).rejects.toThrow(/DEMO_SEED_REFUSED_IN_PRODUCTION/);
+    expect(await h.prisma.user.count()).toBe(0);
+  });
+
+  it('5. Staging sends X-Robots-Tag noindex and disallow-all /robots.txt, while production serves no noindex', async () => {
+    const stagingApp = createApp({
+      env: {
+        ...h.env,
+        NODE_ENV: 'production',
+        APP_ENV: 'staging',
+        DOMAIN: '203-0-113-5.sslip.io',
+        CLIENT_ORIGIN: ['https://203-0-113-5.sslip.io'],
+        COOKIE_SECURE: true,
+        TRUST_PROXY: 1,
+      },
+      prisma: h.prisma,
+      redis: h.redis,
+      logger: createLogger('silent'),
+    });
+
+    const stagingHealth = await request(stagingApp).get('/api/v1/health').expect(200);
+    expect(stagingHealth.headers['x-robots-tag']).toBe('noindex, nofollow');
+
+    const stagingRobots = await request(stagingApp).get('/robots.txt').expect(200);
+    expect(stagingRobots.headers['x-robots-tag']).toBe('noindex, nofollow');
+    expect(stagingRobots.text).toBe('User-agent: *\nDisallow: /\n');
+
+    const prodApp = createApp({
+      env: {
+        ...h.env,
+        NODE_ENV: 'production',
+        APP_ENV: 'production',
+        DOMAIN: 'portal.chemistrypoint.in',
+        CLIENT_ORIGIN: ['https://portal.chemistrypoint.in'],
+        COOKIE_SECURE: true,
+        TRUST_PROXY: 1,
+      },
+      prisma: h.prisma,
+      redis: h.redis,
+      logger: createLogger('silent'),
+    });
+
+    const prodHealth = await request(prodApp).get('/api/v1/health').expect(200);
+    expect(prodHealth.headers['x-robots-tag']).toBeUndefined();
+
+    const prodRobots = await request(prodApp).get('/robots.txt').expect(200);
+    expect(prodRobots.headers['x-robots-tag']).toBeUndefined();
+    expect(prodRobots.text).not.toBe('User-agent: *\nDisallow: /\n');
+  });
+
+  it('6. Single DOMAIN setting drives CORS, CSRF allowed origin, and host-only Secure refresh cookie', async () => {
+    const baseEnv: NodeJS.ProcessEnv = {
+      NODE_ENV: 'production',
+      APP_ENV: 'staging',
+      PORT: '5000',
+      DATABASE_URL: h.env.DATABASE_URL,
+      REDIS_URL: h.env.REDIS_URL,
+      JWT_ACCESS_SECRET: 'v9K#mP2$xL8@qR5!wZ3&nF7*tB4^yH6_uJ1+cN0',
+      DOMAIN: '203-0-113-5.sslip.io',
+      TRUST_PROXY: '1',
+    };
+
+    const stagingEnv = loadEnv(baseEnv);
+    expect(stagingEnv.DOMAIN).toBe('203-0-113-5.sslip.io');
+    expect(stagingEnv.CLIENT_ORIGIN).toEqual(['https://203-0-113-5.sslip.io']);
+    expect(stagingEnv.COOKIE_SECURE).toBe(true);
+    expect(stagingEnv.COOKIE_DOMAIN).toBeUndefined();
+
+    const realDomainProdEnv = loadEnv({
+      ...baseEnv,
+      APP_ENV: 'production',
+      DOMAIN: 'portal.chemistrypoint.in',
+    });
+    expect(realDomainProdEnv.DOMAIN).toBe('portal.chemistrypoint.in');
+    expect(realDomainProdEnv.CLIENT_ORIGIN).toEqual(['https://portal.chemistrypoint.in']);
+
+    await seedUser(h.prisma, {
+      loginId: 'DOM-ADMIN',
+      role: 'ADMIN',
+      name: 'Domain Test Admin',
+      password: 'Password123!',
+    });
+
+    const domainApp = createApp({
+      env: stagingEnv,
+      prisma: h.prisma,
+      redis: h.redis,
+      logger: createLogger('silent'),
+    });
+
+    const loginRes = await request(domainApp)
+      .post('/api/v1/auth/login')
+      .set('X-Forwarded-Proto', 'https')
+      .set('Origin', 'https://203-0-113-5.sslip.io')
+      .send({ loginId: 'DOM-ADMIN', password: 'Password123!' })
+      .expect(200);
+    expect(loginRes.headers['access-control-allow-origin']).toBe('https://203-0-113-5.sslip.io');
+    const setCookies = loginRes.headers['set-cookie'] as unknown as string[] | undefined;
+    const firstCookieHeader = setCookies?.[0] ?? '';
+    expect(firstCookieHeader).toContain('cos_rt=');
+    expect(firstCookieHeader).toContain('Secure');
+    expect(firstCookieHeader).toContain('HttpOnly');
+    expect(firstCookieHeader).not.toMatch(/Domain=/i);
+
+    const refreshCookie = firstCookieHeader.split(';')[0] ?? '';
+    await request(domainApp)
+      .post('/api/v1/auth/refresh')
+      .set('X-Forwarded-Proto', 'https')
+      .set('Origin', 'https://203-0-113-5.sslip.io')
+      .set('X-Requested-With', 'CoachingOS')
+      .set('Cookie', refreshCookie)
+      .expect(200);
+
+    await request(domainApp)
+      .post('/api/v1/auth/refresh')
+      .set('X-Forwarded-Proto', 'https')
+      .set('Origin', 'https://evil.example.com')
+      .set('X-Requested-With', 'CoachingOS')
+      .set('Cookie', refreshCookie)
+      .expect(403);
+  });
+
+  it('7. Production and staging refuse weak secrets, COOKIE_SECURE=false, and non-HTTPS origins', () => {
+    for (const appEnv of ['production', 'staging'] as const) {
+      const baseProdGradeEnv: NodeJS.ProcessEnv = {
+        NODE_ENV: 'production',
+        APP_ENV: appEnv,
+        PORT: '5000',
+        DATABASE_URL: 'postgresql://user:pass@db.example.com:5432/coachingos',
+        REDIS_URL: 'redis://redis.example.com:6379/0',
+        JWT_ACCESS_SECRET: 'v9K#mP2$xL8@qR5!wZ3&nF7*tB4^yH6_uJ1+cN0',
+        DOMAIN: '203-0-113-5.sslip.io',
+        TRUST_PROXY: '1',
+      };
+
+      expect(() =>
+        loadEnv({
+          ...baseProdGradeEnv,
+          JWT_ACCESS_SECRET: 'CHANGE_ME_TO_A_RANDOM_SECRET_OF_AT_LEAST_32_CHARS',
+        }),
+      ).toThrow(/JWT_ACCESS_SECRET/i);
+
+      expect(() =>
+        loadEnv({
+          ...baseProdGradeEnv,
+          SUPABASE_SERVICE_ROLE_KEY: 'CHANGE_ME_TO_YOUR_SUPABASE_SERVICE_ROLE_KEY',
+        }),
+      ).toThrow(/SUPABASE_SERVICE_ROLE_KEY/i);
+
+      expect(() =>
+        loadEnv({
+          ...baseProdGradeEnv,
+          COOKIE_SECURE: 'false',
+        }),
+      ).toThrow(/COOKIE_SECURE/i);
+
+      expect(() =>
+        loadEnv({
+          ...baseProdGradeEnv,
+          DOMAIN: 'http://203-0-113-5.sslip.io',
+        }),
+      ).toThrow(/CLIENT_ORIGIN/i);
+    }
+  });
+
+  it('8. Demo account DEMO_PASSWORD rule: defaults to Demo#Pass99 only on a local database (localhost/127.0.0.1) and requires a different custom DEMO_PASSWORD on a staging/non-local database', async () => {
+    expect(
+      resolveSeedDemoPassword({
+        databaseUrl: 'postgresql://coachingos:pass@localhost:5433/coachingos_dev',
+        demoPassword: '',
+      }),
+    ).toBe('Demo#Pass99');
+
+    expect(
+      resolveSeedDemoPassword({
+        databaseUrl: 'postgresql://coachingos:pass@127.0.0.1:5433/coachingos_e2e',
+        demoPassword: 'Local#CustomPass88',
+      }),
+    ).toBe('Local#CustomPass88');
+
+    expect(() =>
+      resolveSeedDemoPassword({
+        databaseUrl: 'postgresql://coachingos:pass@postgres:5432/coachingos_staging',
+        demoPassword: '',
+      }),
+    ).toThrow(/DEMO_SEED_PASSWORD_REQUIRED/);
+
+    expect(() =>
+      resolveSeedDemoPassword({
+        databaseUrl: 'postgresql://coachingos:pass@postgres:5432/coachingos_staging',
+        demoPassword: 'Demo#Pass99',
+      }),
+    ).toThrow(/DEMO_SEED_PASSWORD_REQUIRED/);
+
+    await expect(
+      runDemoSeed({
+        nodeEnv: 'production',
+        appEnv: 'staging',
+        databaseUrl: 'postgresql://coachingos:pass@postgres:5432/coachingos_staging',
+        demoPassword: 'Demo#Pass99',
+        prisma: h.prisma,
+      }),
+    ).rejects.toThrow(/DEMO_SEED_PASSWORD_REQUIRED/);
   });
 });

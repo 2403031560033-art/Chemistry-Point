@@ -131,19 +131,19 @@ export function StudentSchedulePage() {
           aria-label="Live Class Player"
           className="space-y-3 rounded-2xl border-2 border-brand-brown bg-brand-surface p-4 shadow-md"
         >
-          <div className="flex items-center justify-between gap-2">
-            <div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0 flex-1">
               <span className="inline-block rounded-full bg-brand-error px-2.5 py-0.5 text-[11px] font-bold text-white">
                 ● LIVE NOW
               </span>
-              <h2 className="mt-1 text-base font-bold text-brand-brown">
+              <h2 className="mt-1 truncate text-base font-bold text-brand-brown">
                 {activeLivePlayer.title}
               </h2>
             </div>
             <button
               type="button"
               onClick={() => setActiveLivePlayer(null)}
-              className="rounded-lg border border-brand-border bg-white px-3 py-1 text-xs font-semibold text-brand-text"
+              className="inline-flex min-h-[44px] shrink-0 items-center rounded-xl border border-brand-border bg-white px-3.5 py-2 text-xs font-semibold text-brand-text transition hover:bg-brand-beige"
             >
               Close player
             </button>

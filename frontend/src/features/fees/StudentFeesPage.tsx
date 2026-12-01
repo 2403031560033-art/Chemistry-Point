@@ -82,18 +82,18 @@ export function StudentFeesPage() {
                 {acc.instalments.map((inst) => (
                   <div
                     key={inst.id}
-                    className="flex items-center justify-between rounded-xl border border-brand-border bg-white p-3 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-border bg-white p-3 text-xs"
                   >
-                    <div>
+                    <div className="min-w-0">
                       <p className="font-bold text-brand-brown">
                         Instalment #{inst.instalmentNumber} • Due {inst.dueDate}
                       </p>
-                      <p className="text-brand-muted">
+                      <p className="break-words text-brand-muted">
                         Paid: {formatPaiseAsRupees(inst.paidPaise)} /{' '}
                         {formatPaiseAsRupees(inst.amountPaise)}
                       </p>
                     </div>
-                    <span className="rounded-full bg-brand-beige px-2.5 py-0.5 font-bold text-brand-brown">
+                    <span className="shrink-0 rounded-full bg-brand-beige px-2.5 py-0.5 font-bold text-brand-brown">
                       {inst.status}
                     </span>
                   </div>

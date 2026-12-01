@@ -185,7 +185,7 @@ test.describe('Phase 1 E2E Smoke (Test 30)', () => {
     await expect(studentPage.getByText(/Class 12 JEE Target/i).first()).toBeVisible();
     await expect(studentPage.getByText(/Class 12 Physical Chemistry/i).first()).toBeVisible();
 
-    await studentPage.getByRole('link', { name: 'Schedule & Notes', exact: true }).click();
+    await studentPage.getByRole('link', { name: 'Schedule', exact: true }).click();
     await expect(studentPage.getByText('Thermodynamics Live Session 1').first()).toBeVisible();
     await expect(studentPage.getByText('Mole Concept Complete Revision')).toBeVisible();
 
@@ -555,10 +555,11 @@ test.describe('Phase 1 E2E Smoke (Test 30)', () => {
     await adminPage.getByRole('button', { name: /enrol student/i }).click();
     await expect(adminPage.getByRole('status').first()).toContainText('Student enrolled in batch');
 
-    // Now Ananya Singh is in a Ranker batch -> reloads and sees Planner nav item, submits weekly check-in, gets deterministic plan, and completes a task
+    // Now Ananya Singh is in a Ranker batch -> reloads and sees Planner tile & nav item, submits weekly check-in, gets deterministic plan, and completes a task
     await studentPage.reload();
-    await expect(studentPage.getByRole('link', { name: 'Planner' })).toBeVisible();
-    await studentPage.getByRole('link', { name: 'Planner' }).click();
+    await expect(studentPage.getByTestId('welcome-quick-tiles').getByRole('link', { name: 'Planner' })).toBeVisible();
+    await expect(studentPage.getByRole('navigation', { name: 'Student navigation' }).getByRole('link', { name: 'Planner' })).toBeVisible();
+    await studentPage.getByRole('navigation', { name: 'Student navigation' }).getByRole('link', { name: 'Planner' }).click();
     await expect(studentPage.getByRole('heading', { name: /weekly study planner/i })).toBeVisible();
 
     for (const dayName of ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']) {

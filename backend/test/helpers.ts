@@ -19,12 +19,15 @@ export const TEST_JWT_SECRET = 'test-only-jwt-secret-key-at-least-32-chars-long-
 export function buildTestEnv(overrides: Partial<Env> = {}): Env {
   return {
     NODE_ENV: 'test',
+    APP_ENV: 'test',
     PORT: 0,
     DATABASE_URL: TEST_DB_URL,
     REDIS_URL: TEST_REDIS_URL,
     JWT_ACCESS_SECRET: TEST_JWT_SECRET,
     ACCESS_TOKEN_TTL_SECONDS: 900,
     SESSION_TTL_DAYS: 7,
+    DOMAIN: 'localhost:5173',
+    APP_URL: undefined,
     CLIENT_ORIGIN: ['http://localhost:5173'],
     COOKIE_SECURE: false,
     COOKIE_DOMAIN: undefined,

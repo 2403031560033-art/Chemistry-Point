@@ -11,7 +11,12 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:mobile": "playwright test --project=mobile-layout",
+    "demo:reset": "npx tsx demo/reset-demo-db.ts",
+    "demo:record": "playwright test --config=playwright.demo.config.ts",
+    "demo:record:all": "npx tsx demo/record-all.ts",
+    "demo:convert": "npx tsx demo/convert-demo-videos.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

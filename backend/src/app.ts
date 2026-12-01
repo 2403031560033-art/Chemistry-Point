@@ -88,6 +88,20 @@ export function createApp(deps: AppDeps): Express {
       crossOriginResourcePolicy: { policy: 'same-site' },
     }),
   );
+  if (deps.env.APP_ENV === 'staging') {
+    app.use((_req, res, next) => {
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      next();
+    });
+  }
+  app.get('/robots.txt', (_req, res) => {
+    res.type('text/plain');
+    if (deps.env.APP_ENV === 'staging') {
+      res.send('User-agent: *\nDisallow: /\n');
+      return;
+    }
+    res.send('User-agent: *\nDisallow: /api/\n');
+  });
   app.use(
     cors({
       origin: (origin, cb) => cb(null, !origin || deps.env.CLIENT_ORIGIN.includes(origin)),

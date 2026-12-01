@@ -122,13 +122,13 @@ export function ProfileSettingsPage() {
                   value={phoneInput}
                   onChange={(e) => setPhoneInput(e.target.value)}
                   placeholder="e.g. +919876543210"
-                  className="rounded-xl border border-brand-border bg-white px-3 py-1.5 text-sm text-brand-text"
+                  className="min-h-[44px] rounded-xl border border-brand-border bg-white px-3 py-1.5 text-sm text-brand-text"
                 />
                 <button
                   type="button"
                   disabled={phoneMutation.isPending}
                   onClick={() => phoneMutation.mutate(phoneInput)}
-                  className="rounded-xl bg-brand-brown px-3.5 py-1.5 text-xs font-semibold text-brand-surface hover:bg-brand-brown-hover"
+                  className="inline-flex min-h-[44px] items-center rounded-xl bg-brand-brown px-3.5 py-2 text-xs font-semibold text-brand-surface hover:bg-brand-brown-hover"
                 >
                   {phoneMutation.isPending ? 'Saving…' : 'Save phone'}
                 </button>
@@ -138,13 +138,13 @@ export function ProfileSettingsPage() {
                     setPhoneEditing(false);
                     setPhoneInput(user?.phone ?? '');
                   }}
-                  className="rounded-xl border border-brand-border bg-white px-3 py-1.5 text-xs font-semibold text-brand-text"
+                  className="inline-flex min-h-[44px] items-center rounded-xl border border-brand-border bg-white px-3.5 py-2 text-xs font-semibold text-brand-text"
                 >
                   Cancel
                 </button>
               </div>
             ) : (
-              <dd className="mt-0.5 flex items-center gap-3 text-brand-text">
+              <dd className="mt-0.5 flex flex-wrap items-center gap-3 text-brand-text">
                 <span>{user?.phone ?? '—'}</span>
                 <button
                   type="button"
@@ -153,7 +153,7 @@ export function ProfileSettingsPage() {
                     setPhoneInput(user?.phone ?? '');
                     setPhoneEditing(true);
                   }}
-                  className="rounded-lg border border-brand-border bg-white px-2.5 py-1 text-xs font-semibold text-brand-text hover:bg-brand-beige"
+                  className="inline-flex min-h-[44px] items-center rounded-xl border border-brand-border bg-white px-3.5 py-2 text-xs font-semibold text-brand-text hover:bg-brand-beige"
                 >
                   Edit phone
                 </button>
@@ -165,14 +165,14 @@ export function ProfileSettingsPage() {
         <div className="mt-6 flex flex-wrap gap-3">
           <Link
             to="/change-password"
-            className="inline-flex items-center rounded-xl bg-brand-brown px-4 py-2 text-sm font-semibold text-brand-surface hover:bg-brand-brown-hover"
+            className="inline-flex min-h-[44px] items-center rounded-xl bg-brand-brown px-4 py-2 text-sm font-semibold text-brand-surface hover:bg-brand-brown-hover"
           >
             Change password
           </Link>
           <button
             type="button"
             onClick={() => void logout()}
-            className="inline-flex items-center rounded-xl border border-brand-border bg-white px-4 py-2 text-sm font-semibold text-brand-text hover:bg-brand-beige"
+            className="inline-flex min-h-[44px] items-center rounded-xl border border-brand-border bg-white px-4 py-2 text-sm font-semibold text-brand-text hover:bg-brand-beige"
           >
             Sign out of this device
           </button>
@@ -212,7 +212,7 @@ export function ProfileSettingsPage() {
                     type="button"
                     disabled={revokeMutation.isPending}
                     onClick={() => revokeMutation.mutate(s.id)}
-                    className="rounded-lg border border-brand-error/40 px-3 py-1.5 text-xs font-semibold text-brand-error hover:bg-brand-error/10"
+                    className="inline-flex min-h-[44px] items-center rounded-xl border border-brand-error/40 px-3.5 py-2 text-xs font-semibold text-brand-error hover:bg-brand-error/10"
                   >
                     Revoke
                   </button>
@@ -254,7 +254,7 @@ export function ProfileSettingsPage() {
                   href={f.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="rounded-xl bg-brand-brown px-3 py-1.5 font-bold text-brand-surface hover:bg-brand-brown-hover"
+                  className="inline-flex min-h-[44px] items-center rounded-xl bg-brand-brown px-3.5 py-2 font-bold text-brand-surface hover:bg-brand-brown-hover"
                 >
                   Open feedback form ↗
                 </a>

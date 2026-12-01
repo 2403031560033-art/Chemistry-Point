@@ -289,7 +289,7 @@ export function StudentAssessmentsPage() {
                                     <button
                                       type="button"
                                       onClick={() => void handleDeletePhoto(p.id)}
-                                      className="rounded-lg border border-brand-border bg-white px-2 py-0.5 text-[11px] font-semibold text-brand-error hover:bg-brand-error/10"
+                                      className="inline-flex min-h-[44px] items-center rounded-lg border border-brand-border bg-white px-2.5 py-1 text-[11px] font-semibold text-brand-error hover:bg-brand-error/10"
                                     >
                                       Delete
                                     </button>
@@ -323,7 +323,7 @@ export function StudentAssessmentsPage() {
                                 if (file) void handleUploadPhoto(q.id, file);
                                 e.target.value = '';
                               }}
-                              className="mt-1 block w-full text-xs text-brand-muted file:mr-3 file:rounded-lg file:border-0 file:bg-brand-blue-pale file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-brand-text"
+                              className="mt-1 block min-h-[44px] w-full text-xs text-brand-muted file:mr-3 file:min-h-[44px] file:rounded-lg file:border-0 file:bg-brand-blue-pale file:px-3 file:py-2 file:text-xs file:font-bold file:text-brand-text"
                             />
                             {uploadingQuestionId === q.id ? (
                               <p className="mt-1 text-[11px] text-brand-muted">
@@ -347,7 +347,7 @@ export function StudentAssessmentsPage() {
                     return (
                       <label
                         key={idx}
-                        className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs transition ${
+                        className={`flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs transition ${
                           checked
                             ? 'border-brand-brown bg-brand-blue-pale font-bold text-brand-brown'
                             : 'border-brand-border bg-white text-brand-text hover:bg-brand-beige/40'
@@ -530,7 +530,7 @@ export function StudentAssessmentsPage() {
               <button
                 type="button"
                 onClick={() => setViewedResult(null)}
-                className="rounded-xl border border-brand-border bg-white px-3 py-1.5 text-xs font-semibold"
+                className="inline-flex min-h-[44px] items-center rounded-xl border border-brand-border bg-white px-3.5 py-2 text-xs font-semibold"
               >
                 Close
               </button>

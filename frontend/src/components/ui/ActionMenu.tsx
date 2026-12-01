@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { createPortal } from 'react-dom';
 import type {
   AssessmentStatus,
@@ -23,6 +31,14 @@ export interface ActionMenuProps {
   /** Human-readable person name used in `aria-label="More actions for <personName>"`. */
   personName: string;
   items: ActionMenuItem[];
+  /** Optional custom accessible label for the trigger button and menu (defaults to `More actions for ${personName}`). */
+  triggerAriaLabel?: string;
+  /** Optional custom trigger content (e.g. student initials); defaults to the three-dot icon. */
+  triggerContent?: ReactNode;
+  /** Optional custom className for the trigger button. */
+  triggerClassName?: string;
+  /** Optional non-clickable header rendered at the top of the menu before a divider. */
+  header?: ReactNode;
 }
 
 const MENU_ESTIMATED_WIDTH = 208;
@@ -343,11 +359,19 @@ export function buildAssessmentActionMenuItems(opts: {
  * - ArrowDown / ArrowUp / Home / End move focus between items; Enter and Space activate.
  * - Touch targets are at least 44 px high (`min-h-[44px]`).
  */
-export function ActionMenu({ personName, items }: ActionMenuProps) {
+export function ActionMenu({
+  personName,
+  items,
+  triggerAriaLabel,
+  triggerContent,
+  triggerClassName,
+  header,
+}: ActionMenuProps) {
   const menuId = useId();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const resolvedAriaLabel = triggerAriaLabel ?? `More actions for ${personName}`;
 
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -361,7 +385,8 @@ export function ActionMenu({ personName, items }: ActionMenuProps) {
     const trigger = triggerRef.current;
     if (!trigger) return;
     const rect = trigger.getBoundingClientRect();
-    const estimatedMenuHeight = Math.max(items.length * 46 + 20, 120);
+    const headerExtra = header ? 56 : 0;
+    const estimatedMenuHeight = Math.max(items.length * 46 + 20 + headerExtra, 120);
     const actualMenuHeight = menuRef.current?.offsetHeight || estimatedMenuHeight;
     const viewportHeight = window.innerHeight || 800;
     const viewportWidth = window.innerWidth || 1024;
@@ -379,7 +404,7 @@ export function ActionMenu({ personName, items }: ActionMenuProps) {
     );
 
     setCoords({ top, left, flipUp });
-  }, [items.length]);
+  }, [items.length, header]);
 
   const closeMenu = useCallback((returnFocus = true) => {
     setIsOpen(false);
@@ -441,7 +466,7 @@ export function ActionMenu({ personName, items }: ActionMenuProps) {
       <button
         ref={triggerRef}
         type="button"
-        aria-label={`More actions for ${personName}`}
+        aria-label={resolvedAriaLabel}
         aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-controls={isOpen ? menuId : undefined}
@@ -464,18 +489,23 @@ export function ActionMenu({ personName, items }: ActionMenuProps) {
             closeMenu(true);
           }
         }}
-        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-brand-border bg-white px-2.5 text-brand-text transition hover:bg-brand-beige focus:outline-none focus:ring-2 focus:ring-brand-brown/40"
+        className={
+          triggerClassName ??
+          'inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-brand-border bg-white px-2.5 text-brand-text transition hover:bg-brand-beige focus:outline-none focus:ring-2 focus:ring-brand-brown/40'
+        }
       >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 20 20"
-          fill="currentColor"
-          className="h-4 w-4"
-        >
-          <circle cx="4" cy="10" r="1.6" />
-          <circle cx="10" cy="10" r="1.6" />
-          <circle cx="16" cy="10" r="1.6" />
-        </svg>
+        {triggerContent ?? (
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 20 20"
+            fill="currentColor"
+            className="h-4 w-4"
+          >
+            <circle cx="4" cy="10" r="1.6" />
+            <circle cx="10" cy="10" r="1.6" />
+            <circle cx="16" cy="10" r="1.6" />
+          </svg>
+        )}
       </button>
 
       {isOpen
@@ -484,7 +514,7 @@ export function ActionMenu({ personName, items }: ActionMenuProps) {
               ref={menuRef}
               id={menuId}
               role="menu"
-              aria-label={`More actions for ${personName}`}
+              aria-label={resolvedAriaLabel}
               data-flipped={coords.flipUp ? 'true' : 'false'}
               style={{
                 position: 'fixed',
@@ -515,6 +545,14 @@ export function ActionMenu({ personName, items }: ActionMenuProps) {
               }}
               className="z-50 rounded-2xl border border-brand-border bg-brand-surface p-1.5 shadow-lg"
             >
+              {header ? (
+                <>
+                  <div role="presentation" className="px-3 py-2 text-left text-xs">
+                    {header}
+                  </div>
+                  <div role="separator" className="my-1 border-t border-brand-border" />
+                </>
+              ) : null}
               {items.map((item, idx) => (
                 <div key={item.key}>
                   {item.dividerBefore ? (

@@ -66,7 +66,7 @@ export function StudentNotificationsPage() {
             type="button"
             disabled={markAllReadMutation.isPending}
             onClick={() => markAllReadMutation.mutate()}
-            className="rounded-xl bg-brand-brown px-4 py-2 text-xs font-bold text-brand-surface hover:bg-brand-brown-hover disabled:opacity-60"
+            className="inline-flex min-h-[44px] items-center rounded-xl bg-brand-brown px-4 py-2 text-xs font-bold text-brand-surface transition hover:bg-brand-brown-hover disabled:opacity-60"
           >
             {markAllReadMutation.isPending ? 'Marking…' : `Mark all read (${unreadCount})`}
           </button>
@@ -108,7 +108,7 @@ export function StudentNotificationsPage() {
                         <span>{new Date(n.createdAt).toLocaleString()}</span>
                         <Link
                           to={n.link}
-                          className="font-bold text-brand-brown underline hover:text-brand-brown-hover"
+                          className="inline-flex min-h-[44px] items-center font-bold text-brand-brown underline hover:text-brand-brown-hover"
                         >
                           Open →
                         </Link>

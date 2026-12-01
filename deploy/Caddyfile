@@ -1,9 +1,10 @@
 # CoachingOS — Caddyfile (Automatic Let's Encrypt HTTPS + Static Frontend + API Reverse Proxy)
-# Required environment variables passed to Caddy container:
-#   APP_DOMAIN    (e.g. portal.chemistrypoint.in)
-#   SUPABASE_HOST (e.g. your-project-ref.supabase.co)
+# Driven by the single DOMAIN setting in .env.production (plus APP_ENV and SUPABASE_URL):
+#   DOMAIN       (e.g. 203-0-113-5.sslip.io for staging IP test, or portal.chemistrypoint.in)
+#   APP_ENV      (staging | production)
+#   SUPABASE_URL (e.g. https://your-project-ref.supabase.co)
 
-{$APP_DOMAIN} {
+{$DOMAIN} {
   encode zstd gzip
 
   header {
@@ -12,13 +13,23 @@
     # - connect-src allows same-origin API ('self') and the configured Supabase Storage host
     # - img-src allows 'self', data:, blob:, and the configured Supabase Storage host
     # - frame-ancestors 'none' blocks clickjacking
-    Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://{$SUPABASE_HOST}; connect-src 'self' https://{$SUPABASE_HOST}; frame-src https://www.youtube-nocookie.com; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: {$SUPABASE_URL}; connect-src 'self' {$SUPABASE_URL}; frame-src https://www.youtube-nocookie.com; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
     X-Content-Type-Options "nosniff"
     Referrer-Policy "strict-origin-when-cross-origin"
     X-Frame-Options "DENY"
     Permissions-Policy "camera=(self), microphone=(), geolocation=()"
     Strict-Transport-Security "max-age=31536000; includeSubDomains"
     -Server
+  }
+
+  # In staging mode (APP_ENV=staging), send X-Robots-Tag: noindex, nofollow on all responses.
+  # In production mode (APP_ENV=production), no noindex header is sent.
+  @staging expression `{env.APP_ENV} == "staging"`
+  header @staging X-Robots-Tag "noindex, nofollow"
+
+  # Serve /robots.txt from the backend (disallows all in staging; standard in production)
+  handle /robots.txt {
+    reverse_proxy backend:5000
   }
 
   # Proxy API requests to the backend container

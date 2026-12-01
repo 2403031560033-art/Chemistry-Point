@@ -83,12 +83,15 @@ async function main() {
 
   const env: Env = {
     NODE_ENV: 'production',
+    APP_ENV: 'production',
     PORT: 0,
     DATABASE_URL: TEST_DB_URL,
     REDIS_URL: TEST_REDIS_URL,
     JWT_ACCESS_SECRET: TEST_JWT_SECRET,
     ACCESS_TOKEN_TTL_SECONDS: 900,
     SESSION_TTL_DAYS: 7,
+    DOMAIN: 'portal.chemistrypoint.in',
+    APP_URL: undefined,
     CLIENT_ORIGIN: ['https://portal.chemistrypoint.in'],
     COOKIE_SECURE: true,
     COOKIE_DOMAIN: undefined,

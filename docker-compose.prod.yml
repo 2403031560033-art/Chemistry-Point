@@ -74,6 +74,8 @@ services:
       - .env.production
     environment:
       NODE_ENV: production
+      APP_ENV: ${APP_ENV:-production}
+      DOMAIN: ${DOMAIN:?DOMAIN is required}
       PORT: 5000
       TRUST_PROXY: 1
       COOKIE_SECURE: "true"
@@ -106,6 +108,8 @@ services:
       - .env.production
     environment:
       NODE_ENV: production
+      APP_ENV: ${APP_ENV:-production}
+      DOMAIN: ${DOMAIN:?DOMAIN is required}
     depends_on:
       postgres:
         condition: service_healthy
@@ -126,8 +130,9 @@ services:
       - "80:80"
       - "443:443"
     environment:
-      APP_DOMAIN: ${APP_DOMAIN:?APP_DOMAIN is required}
-      SUPABASE_HOST: ${SUPABASE_HOST:?SUPABASE_HOST is required}
+      DOMAIN: ${DOMAIN:?DOMAIN is required}
+      APP_ENV: ${APP_ENV:-production}
+      SUPABASE_URL: ${SUPABASE_URL:?SUPABASE_URL is required}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./frontend/dist:/srv/frontend:ro

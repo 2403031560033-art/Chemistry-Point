@@ -308,7 +308,9 @@ describe('Phase 7A Frontend — Ranker Batch Weekly Planner, Navigation Gate, Ca
 
     // 1. Render as non-Ranker student: Planner nav link is NOT visible
     const { unmount } = renderWithRouter('/student/courses');
-    expect(await screen.findByText('STU-7A')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Account menu for Aarav Ranker' }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Planner' })).not.toBeInTheDocument();
     unmount();
 

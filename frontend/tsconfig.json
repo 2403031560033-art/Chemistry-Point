@@ -19,5 +19,5 @@
     "noUncheckedIndexedAccess": true,
     "types": ["vitest/globals", "@testing-library/jest-dom"]
   },
-  "include": ["src", "e2e", "vite.config.ts", "vitest.config.ts", "playwright.config.ts", "tailwind.config.ts", "eslint.config.js"]
+  "include": ["src", "e2e", "demo", "vite.config.ts", "vitest.config.ts", "playwright.config.ts", "playwright.demo.config.ts", "tailwind.config.ts", "eslint.config.js"]
 }

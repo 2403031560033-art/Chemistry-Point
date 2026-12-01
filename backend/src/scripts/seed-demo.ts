@@ -7,11 +7,42 @@ import { AuditAction, writeAudit } from '../modules/audit/audit.service.js';
  * Phase 8B-2 (D-55): Staging-Only Demo Seed (`npm run seed:demo`).
  *
  * SAFETY GUARDRAILS:
- * 1. REFUSES to run when `NODE_ENV=production`.
- * 2. REFUSES to run when the database already contains any real users (`User.count() > 0`).
+ * 1. REFUSES to run when `APP_ENV=production` (or `NODE_ENV=production` without `APP_ENV=staging`).
+ * 2. ALLOWS running when `APP_ENV=staging` (even with `NODE_ENV=production`) ONLY when the database has no users.
+ * 3. REFUSES to run when the database already contains any real users (`User.count() > 0`).
  */
+export function resolveSeedDemoPassword(opts: {
+  databaseUrl?: string;
+  demoPassword?: string;
+}): string {
+  const rawPassword = (opts.demoPassword ?? process.env.DEMO_PASSWORD ?? '').trim();
+  const dbUrl = (opts.databaseUrl ?? process.env.DATABASE_URL ?? 'postgresql://localhost/coachingos_test').trim();
+  let isLocalHost = false;
+  try {
+    const parsed = new URL(dbUrl);
+    const host = parsed.hostname.toLowerCase();
+    isLocalHost = host === 'localhost' || host === '127.0.0.1';
+  } catch {
+    isLocalHost = false;
+  }
+
+  if (!isLocalHost) {
+    if (!rawPassword || rawPassword === 'Demo#Pass99') {
+      throw new Error(
+        'DEMO_SEED_PASSWORD_REQUIRED: A staging or non-local database requires a custom DEMO_PASSWORD (default Demo#Pass99 is allowed only on a local database).',
+      );
+    }
+    return rawPassword;
+  }
+
+  return rawPassword || 'Demo#Pass99';
+}
+
 export async function runDemoSeed(opts: {
   nodeEnv?: string;
+  appEnv?: string;
+  databaseUrl?: string;
+  demoPassword?: string;
   prisma: PrismaClient;
 }): Promise<{
   adminLoginId: string;
@@ -20,11 +51,23 @@ export async function runDemoSeed(opts: {
   studentLoginIds: string[];
 }> {
   const nodeEnv = (opts.nodeEnv ?? process.env.NODE_ENV ?? 'development').trim().toLowerCase();
-  if (nodeEnv === 'production') {
+  const appEnv = (
+    opts.appEnv ??
+    process.env.APP_ENV ??
+    (nodeEnv === 'production' ? 'production' : nodeEnv)
+  )
+    .trim()
+    .toLowerCase();
+  if (appEnv === 'production' || (nodeEnv === 'production' && appEnv !== 'staging')) {
     throw new Error(
-      'DEMO_SEED_REFUSED_IN_PRODUCTION: seed:demo is strictly for STAGING/DEVELOPMENT environments and refuses to run when NODE_ENV=production.',
+      'DEMO_SEED_REFUSED_IN_PRODUCTION: seed:demo is strictly for STAGING/DEVELOPMENT environments and refuses to run when APP_ENV=production.',
     );
   }
+
+  const resolvedPassword = resolveSeedDemoPassword({
+    databaseUrl: opts.databaseUrl,
+    demoPassword: opts.demoPassword,
+  });
 
   const existingUserCount = await opts.prisma.user.count();
   if (existingUserCount > 0) {
@@ -33,7 +76,7 @@ export async function runDemoSeed(opts: {
     );
   }
 
-  const defaultPassHash = await hashPassword('Demo#Pass99');
+  const defaultPassHash = await hashPassword(resolvedPassword);
 
   return opts.prisma.$transaction(async (tx) => {
     // 1. Institute Settings
@@ -310,7 +353,7 @@ export async function runDemoSeed(opts: {
         action: AuditAction.ADMIN_BOOTSTRAPPED,
         entityType: 'System',
         entityId: 'seed:demo',
-        after: { environment: nodeEnv, seededUsers: 6 },
+        after: { environment: appEnv, nodeEnv, seededUsers: 6 },
       },
       tx,
     );
@@ -338,7 +381,13 @@ if (process.argv[1] && process.argv[1].replace(/\\/g, '/').endsWith('src/scripts
   }
 
   const prisma = new PrismaClient({ datasources: { db: { url: env.DATABASE_URL } } });
-  runDemoSeed({ nodeEnv: env.NODE_ENV, prisma })
+  runDemoSeed({
+    nodeEnv: env.NODE_ENV,
+    appEnv: env.APP_ENV,
+    databaseUrl: env.DATABASE_URL,
+    demoPassword: process.env.DEMO_PASSWORD,
+    prisma,
+  })
     .then((res) => {
       console.log('Staging demo seed completed successfully:');
       console.log(`  Admin:    ${res.adminLoginId}`);

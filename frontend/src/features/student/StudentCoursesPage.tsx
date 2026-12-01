@@ -51,10 +51,10 @@ export function StudentCoursesPage() {
                 key={b.id}
                 className="rounded-2xl border border-brand-border bg-brand-surface p-5 shadow-sm"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-base font-bold text-brand-brown">{b.name}</h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="min-w-0 truncate text-base font-bold text-brand-brown">{b.name}</h3>
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                       b.type === 'RANKER'
                         ? 'bg-brand-brown text-brand-surface'
                         : 'bg-brand-blue-pale text-brand-text'
@@ -100,9 +100,9 @@ export function StudentCoursesPage() {
                 key={c.id}
                 className="rounded-2xl border border-brand-border bg-brand-surface p-5 shadow-sm"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-base font-bold text-brand-brown">{c.title}</h3>
-                  <span className="rounded-full bg-brand-blue-pale px-2.5 py-0.5 text-xs font-semibold text-brand-text">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="min-w-0 truncate text-base font-bold text-brand-brown">{c.title}</h3>
+                  <span className="shrink-0 rounded-full bg-brand-blue-pale px-2.5 py-0.5 text-xs font-semibold text-brand-text">
                     {c.subject.name}
                   </span>
                 </div>

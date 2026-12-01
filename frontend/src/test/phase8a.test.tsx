@@ -4,6 +4,10 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../app/AppRoutes';
+import {
+  assertDemoExecutionSafety,
+  resolveDemoPassword,
+} from '../../demo/demo-safety';
 import { AuthProvider } from '../lib/auth/AuthContext';
 
 function jsonResponse(body: unknown, status = 200) {
@@ -1464,12 +1468,328 @@ describe('Phase 8A Frontend Unit Tests', () => {
       </QueryClientProvider>,
     );
 
-    expect(await screen.findByText('STU-0001')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Account menu for Ananya Singh' }),
+    ).toBeInTheDocument();
     const studentLogo = screen.getByRole('img', { name: 'Chemistry Point logo' });
     expect(studentLogo).toHaveAttribute('src', '/brand/logo-brown.png');
     expect(studentLogo).toHaveAttribute('width', '31');
     expect(studentLogo).toHaveAttribute('height', '32');
     expect(screen.getByText('Chemistry Point')).toBeInTheDocument();
     unmountStudent();
+  });
+
+  it('14. Student mobile header shows bell outside account menu with unread count, and account menu shows name, ID, My profile and Sign out', async () => {
+    const user = userEvent.setup();
+    let loggedOut = false;
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      const method = (init?.method ?? 'GET').toUpperCase();
+
+      if (url.endsWith('/api/v1/auth/refresh')) {
+        return jsonResponse({
+          data: {
+            accessToken: 'stu-token',
+            user: {
+              id: 'stu-1',
+              loginId: 'STU-1001',
+              name: 'Ananya Singh',
+              role: 'STUDENT',
+              status: 'ACTIVE',
+              mustChangePassword: false,
+            },
+          },
+          meta: {},
+        });
+      }
+
+      if (url.endsWith('/api/v1/student/notifications')) {
+        return jsonResponse({
+          data: {
+            unreadCount: 3,
+            notifications: [],
+          },
+          meta: {},
+        });
+      }
+
+      if (url.endsWith('/api/v1/student/fees')) {
+        return jsonResponse({
+          data: {
+            todayIst: '2026-11-24',
+            summary: { totalFeePaise: 0, totalPaidPaise: 0, totalOutstandingPaise: 0 },
+            activeWarnings: [],
+            reminders: [],
+            accounts: [],
+          },
+          meta: {},
+        });
+      }
+
+      if (url.endsWith('/api/v1/auth/logout') && method === 'POST') {
+        loggedOut = true;
+        return jsonResponse({ data: { loggedOut: true }, meta: {} });
+      }
+
+      return jsonResponse({ data: [], meta: {} });
+    });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/student']}>
+          <AuthProvider>
+            <AppRoutes />
+          </AuthProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    const accountBtn = await screen.findByRole('button', {
+      name: 'Account menu for Ananya Singh',
+    });
+    expect(accountBtn).toHaveTextContent('AS');
+    expect(accountBtn).toHaveAttribute('aria-haspopup', 'menu');
+    expect(accountBtn).toHaveAttribute('aria-expanded', 'false');
+
+    // Bell is visible in the header BEFORE opening the account menu, with exact aria-label "Notifications, 3 unread"
+    const bellLink = await screen.findByRole('link', { name: 'Notifications, 3 unread' });
+    expect(bellLink).toHaveAttribute('href', '/student/notifications');
+    expect(screen.getByTestId('unread-notification-badge')).toHaveTextContent('3');
+
+    // Separate ID and Sign out chips are NOT in the header
+    expect(screen.queryByText('STU-1001')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^sign out$/i })).not.toBeInTheDocument();
+
+    // Open account menu -> shows non-clickable header (name + ID) and menu items "My profile" and "Sign out", and bell stays outside the menu
+    await user.click(accountBtn);
+    expect(accountBtn).toHaveAttribute('aria-expanded', 'true');
+    const menu = screen.getByRole('menu', { name: 'Account menu for Ananya Singh' });
+    expect(menu).toHaveTextContent('Ananya Singh');
+    expect(menu).toHaveTextContent('STU-1001');
+    expect(menu).not.toContainElement(bellLink);
+
+    const menuItems = screen.getAllByRole('menuitem');
+    expect(menuItems.map((el) => el.textContent)).toEqual(['My profile', 'Sign out']);
+
+    // Escape closes account menu and returns focus to trigger
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu', { name: 'Account menu for Ananya Singh' })).toBeNull();
+    expect(accountBtn).toHaveFocus();
+
+    // Reopen account menu and click Sign out
+    await user.click(accountBtn);
+    await user.click(screen.getByRole('menuitem', { name: 'Sign out' }));
+    await waitFor(() => {
+      expect(loggedOut).toBe(true);
+    });
+  });
+
+  it('15. Student welcome card tiles and bottom navigation show "Planner" only for Ranker students and use single-line "Schedule" in bottom nav', async () => {
+    let isRanker = false;
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+
+      if (url.endsWith('/api/v1/auth/refresh')) {
+        return jsonResponse({
+          data: {
+            accessToken: 'stu-token',
+            user: {
+              id: 'stu-1',
+              loginId: 'STU-1001',
+              name: 'Ananya Singh',
+              role: 'STUDENT',
+              status: 'ACTIVE',
+              mustChangePassword: false,
+            },
+          },
+          meta: {},
+        });
+      }
+
+      if (url.includes('/api/v1/student/batches')) {
+        return jsonResponse({
+          data: isRanker
+            ? [
+                {
+                  id: 'b-rnk',
+                  name: 'Ranker JEE Elite',
+                  code: 'RNK-01',
+                  type: 'RANKER',
+                  examTrack: 'JEE',
+                  status: 'ACTIVE',
+                  courses: [],
+                  teachers: [],
+                },
+              ]
+            : [
+                {
+                  id: 'b-nrm',
+                  name: 'Normal JEE Target',
+                  code: 'JEE-01',
+                  type: 'NORMAL',
+                  examTrack: 'JEE',
+                  status: 'ACTIVE',
+                  courses: [],
+                  teachers: [],
+                },
+              ],
+          meta: {},
+        });
+      }
+
+      if (url.endsWith('/api/v1/student/notifications')) {
+        return jsonResponse({
+          data: { unreadCount: 0, notifications: [] },
+          meta: {},
+        });
+      }
+
+      if (url.endsWith('/api/v1/student/fees')) {
+        return jsonResponse({
+          data: {
+            todayIst: '2026-11-24',
+            summary: { totalFeePaise: 0, totalPaidPaise: 0, totalOutstandingPaise: 0 },
+            activeWarnings: [],
+            reminders: [],
+            accounts: [],
+          },
+          meta: {},
+        });
+      }
+
+      return jsonResponse({ data: [], meta: {} });
+    });
+
+    // 1. Non-Ranker student: 3 welcome tiles (no Planner) and 4 bottom nav items (Home, Courses, Schedule, Profile)
+    const qc1 = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { unmount: unmountNormal } = render(
+      <QueryClientProvider client={qc1}>
+        <MemoryRouter initialEntries={['/student']}>
+          <AuthProvider>
+            <AppRoutes />
+          </AuthProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('Normal JEE Target (JEE-01)')).toBeInTheDocument();
+    const tilesGrid1 = screen.getByTestId('welcome-quick-tiles');
+    const tileLinks1 = Array.from(tilesGrid1.querySelectorAll('a')).map((a) => a.textContent);
+    expect(tileLinks1).toEqual(['Tests & Quizzes', 'Schedule & Notes', 'Fees & Receipts']);
+
+    const bottomNav1 = screen.getByRole('navigation', { name: 'Student navigation' });
+    const navLinks1 = Array.from(bottomNav1.querySelectorAll('a')).map((a) => a.textContent);
+    expect(navLinks1).toEqual(['Home', 'Courses', 'Schedule', 'Profile']);
+    unmountNormal();
+
+    // 2. Ranker student: 4 welcome tiles (including Planner) and 5 bottom nav items (Home, Courses, Schedule, Planner, Profile)
+    isRanker = true;
+    const qc2 = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { unmount: unmountRanker } = render(
+      <QueryClientProvider client={qc2}>
+        <MemoryRouter initialEntries={['/student']}>
+          <AuthProvider>
+            <AppRoutes />
+          </AuthProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('Ranker JEE Elite (RNK-01)')).toBeInTheDocument();
+    const tilesGrid2 = screen.getByTestId('welcome-quick-tiles');
+    const tileLinks2 = Array.from(tilesGrid2.querySelectorAll('a')).map((a) => a.textContent);
+    expect(tileLinks2).toEqual([
+      'Tests & Quizzes',
+      'Schedule & Notes',
+      'Fees & Receipts',
+      'Planner',
+    ]);
+
+    const bottomNav2 = screen.getByRole('navigation', { name: 'Student navigation' });
+    const navLinks2 = Array.from(bottomNav2.querySelectorAll('a')).map((a) => a.textContent);
+    expect(navLinks2).toEqual(['Home', 'Courses', 'Schedule', 'Planner', 'Profile']);
+    unmountRanker();
+  });
+
+  it('16. Demo reset & recording safety guard: refuses unless DEMO_DATABASE_URL host is localhost/127.0.0.1, DB name is demo/dev/e2e, APP_ENV is not production, and ALLOW_DEMO_RESET=true is set; DEMO_PASSWORD defaults to Demo#Pass99 only on a local DB', () => {
+    const validOpts = {
+      databaseUrl: 'postgresql://coachingos:pass@localhost:5433/coachingos_e2e?schema=public',
+      appEnv: 'development',
+      nodeEnv: 'development',
+      allowDemoReset: 'true',
+    };
+
+    // 1. Refuses non-local database host
+    expect(() =>
+      assertDemoExecutionSafety({
+        ...validOpts,
+        databaseUrl: 'postgresql://coachingos:pass@203.0.113.5:5432/coachingos_demo',
+      }),
+    ).toThrow(/DEMO_REFUSED_NON_LOCAL_HOST/);
+
+    // 2. Refuses database name that is not a local demo, dev, or e2e name
+    expect(() =>
+      assertDemoExecutionSafety({
+        ...validOpts,
+        databaseUrl: 'postgresql://coachingos:pass@localhost:5433/coachingos_prod',
+      }),
+    ).toThrow(/DEMO_REFUSED_INVALID_DB_NAME/);
+
+    expect(() =>
+      assertDemoExecutionSafety({
+        ...validOpts,
+        databaseUrl: 'postgresql://coachingos:pass@127.0.0.1:5433/coachingos_main',
+      }),
+    ).toThrow(/DEMO_REFUSED_INVALID_DB_NAME/);
+
+    // 3. Refuses when APP_ENV=production
+    expect(() =>
+      assertDemoExecutionSafety({
+        ...validOpts,
+        appEnv: 'production',
+      }),
+    ).toThrow(/DEMO_REFUSED_IN_PRODUCTION/);
+
+    // 4. Refuses when ALLOW_DEMO_RESET=true is missing or false
+    expect(() =>
+      assertDemoExecutionSafety({
+        ...validOpts,
+        allowDemoReset: undefined,
+      }),
+    ).toThrow(/DEMO_REFUSED_MISSING_ALLOW_FLAG/);
+
+    expect(() =>
+      assertDemoExecutionSafety({
+        ...validOpts,
+        allowDemoReset: 'false',
+      }),
+    ).toThrow(/DEMO_REFUSED_MISSING_ALLOW_FLAG/);
+
+    // 5. DEMO_PASSWORD defaults to Demo#Pass99 only on a local database and is required on non-local DBs
+    expect(
+      resolveDemoPassword({
+        databaseUrl: 'postgresql://coachingos:pass@localhost:5433/coachingos_demo',
+      }),
+    ).toBe('Demo#Pass99');
+    expect(
+      resolveDemoPassword({
+        databaseUrl: 'postgresql://coachingos:pass@127.0.0.1:5433/coachingos_dev',
+        demoPassword: 'Custom#StagingPass77',
+      }),
+    ).toBe('Custom#StagingPass77');
+    expect(() =>
+      resolveDemoPassword({
+        databaseUrl: 'postgresql://coachingos:pass@postgres:5432/coachingos_staging',
+      }),
+    ).toThrow(/DEMO_PASSWORD_REQUIRED_ON_NON_LOCAL_DB/);
+    expect(() =>
+      resolveDemoPassword({
+        databaseUrl: 'postgresql://coachingos:pass@postgres:5432/coachingos_staging',
+        demoPassword: 'Demo#Pass99',
+      }),
+    ).toThrow(/DEMO_PASSWORD_REQUIRED_ON_NON_LOCAL_DB/);
   });
 });

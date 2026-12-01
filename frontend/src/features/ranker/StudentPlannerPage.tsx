@@ -203,7 +203,7 @@ export function StudentPlannerPage() {
               setBanner(null);
               setSelectedWeek(e.target.value);
             }}
-            className="rounded-xl border border-brand-border bg-white px-3 py-1.5 text-xs font-semibold text-brand-text"
+            className="min-h-[44px] rounded-xl border border-brand-border bg-white px-3 py-2 text-xs font-semibold text-brand-text"
           >
             {!weeks.some((w) => w.weekStartDate === currentMonday) && currentMonday ? (
               <option value={currentMonday}>Current week ({currentMonday}) — New check-in</option>
@@ -274,7 +274,7 @@ export function StudentPlannerPage() {
                         return copy;
                       });
                     }}
-                    className="mt-1 w-full rounded-xl border border-brand-border bg-white px-3 py-1.5 text-sm text-brand-text"
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-brand-border bg-white px-3 py-2 text-sm text-brand-text"
                   />
                 </div>
               ))}
@@ -293,7 +293,7 @@ export function StudentPlannerPage() {
                   onClick={() =>
                     setTopics((prev) => [...prev, { topicName: '', level: 'OK', note: '' }])
                   }
-                  className="rounded-xl border border-brand-border bg-white px-3 py-1 text-xs font-bold text-brand-brown hover:bg-brand-beige"
+                  className="inline-flex min-h-[44px] items-center rounded-xl border border-brand-border bg-white px-3.5 py-2 text-xs font-bold text-brand-brown hover:bg-brand-beige"
                 >
                   + Add topic
                 </button>
@@ -321,7 +321,7 @@ export function StudentPlannerPage() {
                         prev.map((item, i) => (i === idx ? { ...item, topicName: v } : item)),
                       );
                     }}
-                    className="w-full rounded-xl border border-brand-border bg-white px-3 py-1.5 text-xs text-brand-text"
+                    className="min-h-[44px] w-full rounded-xl border border-brand-border bg-white px-3 py-2 text-xs text-brand-text"
                   />
                 </div>
                 <div className="sm:col-span-3">
@@ -338,7 +338,7 @@ export function StudentPlannerPage() {
                         prev.map((item, i) => (i === idx ? { ...item, level: lvl } : item)),
                       );
                     }}
-                    className="w-full rounded-xl border border-brand-border bg-white px-2.5 py-1.5 text-xs font-semibold text-brand-text"
+                    className="min-h-[44px] w-full rounded-xl border border-brand-border bg-white px-2.5 py-2 text-xs font-semibold text-brand-text"
                   >
                     <option value="WEAK">WEAK (Weight 3)</option>
                     <option value="OK">OK (Weight 2)</option>
@@ -361,7 +361,7 @@ export function StudentPlannerPage() {
                         prev.map((item, i) => (i === idx ? { ...item, note: v } : item)),
                       );
                     }}
-                    className="w-full rounded-xl border border-brand-border bg-white px-3 py-1.5 text-xs text-brand-text"
+                    className="min-h-[44px] w-full rounded-xl border border-brand-border bg-white px-3 py-2 text-xs text-brand-text"
                   />
                 </div>
                 <div className="sm:col-span-1 flex items-center justify-end">
@@ -369,7 +369,7 @@ export function StudentPlannerPage() {
                     <button
                       type="button"
                       onClick={() => setTopics((prev) => prev.filter((_, i) => i !== idx))}
-                      className="text-xs font-bold text-brand-error underline"
+                      className="inline-flex min-h-[44px] items-center px-2 text-xs font-bold text-brand-error underline"
                     >
                       Remove
                     </button>
@@ -392,7 +392,7 @@ export function StudentPlannerPage() {
                 placeholder="e.g. Complete 150 JEE Advanced PYQs"
                 value={goalText}
                 onChange={(e) => setGoalText(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-brand-border bg-white px-3 py-2 text-xs text-brand-text"
+                className="mt-1 min-h-[44px] w-full rounded-xl border border-brand-border bg-white px-3 py-2 text-xs text-brand-text"
               />
             </div>
             <div>
@@ -407,7 +407,7 @@ export function StudentPlannerPage() {
                 type="date"
                 value={nextTestDate}
                 onChange={(e) => setNextTestDate(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-brand-border bg-white px-3 py-2 text-xs text-brand-text"
+                className="mt-1 min-h-[44px] w-full rounded-xl border border-brand-border bg-white px-3 py-2 text-xs text-brand-text"
               />
             </div>
           </div>
@@ -416,7 +416,7 @@ export function StudentPlannerPage() {
             type="button"
             disabled={submitCheckInMutation.isPending}
             onClick={() => submitCheckInMutation.mutate()}
-            className="rounded-xl bg-brand-brown px-5 py-2.5 text-sm font-bold text-brand-surface hover:bg-brand-brown-hover disabled:opacity-60"
+            className="inline-flex min-h-[44px] items-center rounded-xl bg-brand-brown px-5 py-2.5 text-sm font-bold text-brand-surface hover:bg-brand-brown-hover disabled:opacity-60"
           >
             {submitCheckInMutation.isPending ? 'Generating weekly plan…' : 'Submit weekly check-in & generate plan'}
           </button>
@@ -679,7 +679,7 @@ export function StudentPlannerPage() {
                                   maxLength={100}
                                   value={editTopicName}
                                   onChange={(e) => setEditTopicName(e.target.value)}
-                                  className="mt-0.5 w-full rounded-lg border border-brand-border px-2 py-1 text-xs"
+                                  className="mt-0.5 min-h-[44px] w-full rounded-lg border border-brand-border px-2.5 py-2 text-xs"
                                 />
                               </div>
                               <div>
@@ -693,7 +693,7 @@ export function StudentPlannerPage() {
                                   id={`edit-dur-${task.id}`}
                                   value={editDurationMinutes}
                                   onChange={(e) => setEditDurationMinutes(Number(e.target.value))}
-                                  className="mt-0.5 w-full rounded-lg border border-brand-border px-2 py-1 text-xs"
+                                  className="mt-0.5 min-h-[44px] w-full rounded-lg border border-brand-border px-2.5 py-2 text-xs"
                                 >
                                   {[15, 30, 45, 60, 75, 90, 120].map((m) => (
                                     <option key={m} value={m}>
@@ -713,7 +713,7 @@ export function StudentPlannerPage() {
                                   id={`edit-day-${task.id}`}
                                   value={editDayIndex}
                                   onChange={(e) => setEditDayIndex(Number(e.target.value))}
-                                  className="mt-0.5 w-full rounded-lg border border-brand-border px-2 py-1 text-xs"
+                                  className="mt-0.5 min-h-[44px] w-full rounded-lg border border-brand-border px-2.5 py-2 text-xs"
                                 >
                                   {DAY_NAMES.map((dn, di) => (
                                     <option key={dn} value={di}>
@@ -733,14 +733,14 @@ export function StudentPlannerPage() {
                                       dayIndex: editDayIndex,
                                     })
                                   }
-                                  className="rounded-lg bg-brand-brown px-3 py-1 text-xs font-semibold text-brand-surface"
+                                  className="inline-flex min-h-[44px] items-center rounded-lg bg-brand-brown px-3.5 py-2 text-xs font-semibold text-brand-surface"
                                 >
                                   Save task
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setEditingTaskId(null)}
-                                  className="rounded-lg border border-brand-border px-2.5 py-1 text-xs"
+                                  className="inline-flex min-h-[44px] items-center rounded-lg border border-brand-border px-3 py-2 text-xs"
                                 >
                                   Cancel
                                 </button>

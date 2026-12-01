@@ -32,7 +32,7 @@ const rootStorageEnv = readRootStorageEnv();
 
 export default defineConfig({
   testDir: './e2e',
-  timeout: 60_000,
+  timeout: 90_000,
   fullyParallel: false,
   workers: 1,
   use: {
@@ -40,6 +40,20 @@ export default defineConfig({
     headless: true,
     channel: 'msedge',
   },
+  projects: [
+    {
+      name: 'e2e-smoke',
+      testMatch: /phase1\.spec\.ts/,
+    },
+    {
+      name: 'mobile-layout',
+      testMatch: /mobile-layout\.spec\.ts/,
+      use: {
+        hasTouch: true,
+        isMobile: true,
+      },
+    },
+  ],
   webServer: [
     {
       command: 'npx tsx ../backend/src/server.ts',

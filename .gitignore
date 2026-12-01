@@ -9,6 +9,7 @@ coverage/
 backups/
 playwright-report/
 test-results/
+demo-videos/
 frontend/e2e/.auth/
 .DS_Store
 .vscode/
